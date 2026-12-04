@@ -268,22 +268,37 @@ fn tracker_name(host: &str) -> String {
     parts[parts.len().saturating_sub(2)..].join(".")
 }
 
-/// Si una imagen es un píxel espía, el dominio que lo sirve.
-fn tracker_of(tag: &str) -> Option<String> {
-    let src = tag_attr(tag, "src")?.trim();
-    let lower = src.to_ascii_lowercase();
+/// Servidor y ruta (en minúsculas) de una URL remota (`http:`, `https:` o `//`).
+fn remote_url(src: &str) -> Option<(String, String)> {
+    let lower = src.trim().to_ascii_lowercase();
     let rest = lower
         .strip_prefix("https://")
         .or_else(|| lower.strip_prefix("http://"))
         .or_else(|| lower.strip_prefix("//"))?;
-    let (host, path) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
-    let host = host
-        .rsplit('@')
-        .next()
-        .unwrap_or(host)
-        .split(':')
-        .next()
-        .unwrap_or(host);
+    let (host, path) = rest.split_at(rest.find(['/', '?', '#', '\\']).unwrap_or(rest.len()));
+    let host = host.rsplit('@').next().unwrap_or(host);
+    let host = host.split(':').next().unwrap_or(host).trim_end_matches('.');
+    Some((host.to_string(), path.to_string()))
+}
+
+/// Un nombre de servidor que se puede guardar y poner en una CSP tal cual.
+pub fn valid_host(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && host.split('.').all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        })
+}
+
+/// Si una imagen es un píxel espía, el dominio que lo sirve.
+fn tracker_of(tag: &str) -> Option<String> {
+    let (host, path) = remote_url(tag_attr(tag, "src")?)?;
+    let (host, path) = (host.as_str(), path.as_str());
     let style = tag_attr(tag, "style")
         .unwrap_or("")
         .to_ascii_lowercase()
@@ -325,6 +340,42 @@ pub fn strip_trackers(html: &str) -> (String, Vec<String>) {
     }
     out.push_str(&html[last..]);
     (out, found)
+}
+
+/// Servidores de los que un HTML ya saneado carga imágenes (`<img src>` y el atributo
+/// `background`), con cuántas pide a cada uno, por orden de aparición.
+pub fn remote_hosts(html: &str) -> Vec<(String, u32)> {
+    let mut out: Vec<(String, u32)> = Vec::new();
+    let mut from = 0;
+    while let Some(i) = html[from..].find('<') {
+        let start = from + i;
+        let end = html[start..].find('>').map(|e| start + e + 1).unwrap_or(html.len());
+        from = end;
+        let tag = &html[start..end];
+        let name: String = tag[1..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        let srcs = [
+            (name == "img").then(|| tag_attr(tag, "src")).flatten(),
+            tag_attr(tag, "background"),
+        ];
+        for src in srcs.into_iter().flatten() {
+            let Some((host, _)) = remote_url(src) else { continue };
+            if !valid_host(&host) {
+                continue;
+            }
+            match out.iter_mut().find(|(h, _)| *h == host) {
+                Some((_, n)) => *n += 1,
+                None => out.push((host, 1)),
+            }
+        }
+    }
+    out
 }
 
 pub struct CleanHtml {
@@ -532,6 +583,22 @@ JVBERi0xLjQK\r
         assert!(html.contains("target=\"_blank\""));
         assert!(html.contains("rel=\"noopener noreferrer\""));
         assert_eq!(m.remote_images, 2);
+    }
+
+    #[test]
+    fn finds_image_hosts() {
+        let html = r#"<p>Hola</p><img src="https://IMG.Ejemplo.es:8443/a.png" alt="x"><img src="cid:logo">
+<table background="//fondos.example/f.png"><tr><td><img src="http://user@img.ejemplo.es/b.png"></td></tr></table>
+<a href="https://enlace.example/">no es imagen</a><img src="data:image/png;base64,AAAA"><img src="https://mal host/x">
+<p>src="https://texto.example/x"</p>"#;
+        assert_eq!(
+            remote_hosts(html),
+            [("img.ejemplo.es".to_string(), 2), ("fondos.example".to_string(), 1)]
+        );
+        assert!(valid_host("a-b.c0.es"));
+        for bad in ["", "a..b", "-a.es", "a b", "a_b.es", "Mayus.es", "a.es;x"] {
+            assert!(!valid_host(bad), "{bad}");
+        }
     }
 
     #[test]

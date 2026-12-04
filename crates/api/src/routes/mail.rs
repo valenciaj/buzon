@@ -10,7 +10,8 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use buzon_store::flow::View;
-use buzon_store::mail::{decode_mailbox_name, ThreadQuery};
+use buzon_store::images::{message_key, ImageTrust};
+use buzon_store::mail::{decode_mailbox_name, StoredMessage, ThreadQuery};
 use buzon_store::organize::parse_search;
 use buzon_store::user::user_raw_dir;
 use buzon_store::Id;
@@ -20,7 +21,10 @@ use tokio_stream::{Stream, StreamExt};
 use utoipa::IntoParams;
 
 use crate::error::{ApiError, ApiResult, ErrorBody};
-use crate::models::{AttachmentOut, MailboxOut, MessageOut, ThreadDetail, ThreadOut, ThreadPage, ThreadUpdate};
+use crate::models::{
+    AttachmentOut, ImageHostOut, ImagesOut, MailboxOut, MessageOut, ThreadDetail, ThreadOut, ThreadPage, ThreadUpdate,
+    TrustedByOut,
+};
 use crate::session::CurrentUser;
 use crate::AppState;
 
@@ -158,10 +162,18 @@ pub async fn thread(
         .thread(parse_id(&id)?)
         .await?
         .ok_or_else(|| ApiError::not_found("Ese hilo no existe."))?;
+    let keys: Vec<String> = t
+        .messages
+        .iter()
+        .map(|m| message_key(m.id, m.message_id.as_deref()))
+        .collect();
+    let trust = udb.image_trust(&keys).await?;
     let messages = t
         .messages
         .into_iter()
-        .map(|m| MessageOut {
+        .zip(keys)
+        .map(|(m, key)| MessageOut {
+            images: images_out(&trust, &key, &m),
             id: m.id,
             mailbox_id: m.mailbox_id,
             subject: m.subject,
@@ -202,6 +214,32 @@ pub async fn thread(
         aside: t.flow.aside,
         snooze_until: t.flow.snooze_until,
     }))
+}
+
+/// Las imágenes remotas de un mensaje: de dónde vienen y cuáles se cargan solas.
+fn images_out(trust: &ImageTrust, key: &str, m: &StoredMessage) -> ImagesOut {
+    let Some(html) = m.html.as_deref().filter(|_| m.remote_images > 0) else {
+        return ImagesOut {
+            trusted_by: None,
+            hosts: Vec::new(),
+        };
+    };
+    ImagesOut {
+        trusted_by: trust
+            .covers(key, m.from.as_ref().map(|a| a.email.as_str()))
+            .map(|(kind, value)| TrustedByOut {
+                kind: kind.into(),
+                value,
+            }),
+        hosts: buzon_sync::parse::remote_hosts(html)
+            .into_iter()
+            .map(|(host, images)| ImageHostOut {
+                trusted: trust.host(&host),
+                host,
+                images,
+            })
+            .collect(),
+    }
 }
 
 /// Marca un hilo como leído o no leído, o lo destaca. También se aplica en el servidor IMAP.

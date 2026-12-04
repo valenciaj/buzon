@@ -9,6 +9,7 @@ pub mod extras;
 pub mod flow;
 pub mod hooks;
 pub mod id;
+pub mod images;
 pub mod mail;
 pub mod organize;
 pub mod tokens;

@@ -1,6 +1,6 @@
 // Utilidades del correo: carpetas, fechas, nombres y el documento del lector.
 
-import type { Mailbox, Role, View } from './api'
+import type { Mailbox, Message, Role, View } from './api'
 
 export const ROLE_ORDER: Role[] = ['inbox', 'sent', 'drafts', 'archive', 'junk', 'trash']
 export const ACCOUNT_COLORS = ['#2f9a72', '#c4683a', '#7a3fa0', '#3d7fb5', '#a8862a']
@@ -145,13 +145,38 @@ export function linkify(text: string): { text: string; href?: string }[] {
   return out
 }
 
+/** Qué imágenes remotas de un mensaje se cargan y cuántas siguen bloqueadas. */
+export interface ImagePlan {
+  /** `true`: todas; si no, solo las de estos servidores. */
+  load: true | string[]
+  blocked: number
+}
+
+/**
+ * Decide qué imágenes remotas se cargan: todas si las has pedido (`shown`) o si te fías
+ * del mensaje, el remitente o su dominio; si no, solo las de los servidores de los que te fías.
+ */
+export function imagePlan(m: Pick<Message, 'remote_images' | 'images'>, shown: boolean): ImagePlan {
+  if (shown || m.images.trusted_by) return { load: true, blocked: 0 }
+  const trusted = m.images.hosts.filter((h) => h.trusted)
+  const loaded = trusted.reduce((n, h) => n + h.images, 0)
+  return { load: trusted.map((h) => h.host), blocked: Math.max(0, m.remote_images - loaded) }
+}
+
+/** Solo nombres de servidor limpios entran en la CSP. */
+const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/
+
 /**
  * Documento del lector para un correo HTML (ya saneado en el servidor).
- * La CSP bloquea todo lo remoto salvo que la persona pida ver las imágenes;
- * el iframe va además con sandbox y sin scripts.
+ * La CSP bloquea todo lo remoto salvo las imágenes que la persona quiera ver
+ * (`images`: todas, ninguna o las de unos servidores); el iframe va además con
+ * sandbox y sin scripts.
  */
-export function emailDocument(html: string, opts: { images: boolean; font: string }): string {
-  const img = opts.images ? "'self' data: https: http:" : "'self' data:"
+export function emailDocument(html: string, opts: { images: boolean | string[]; font: string }): string {
+  const hosts = Array.isArray(opts.images)
+    ? opts.images.filter((h) => HOST.test(h)).flatMap((h) => [`https://${h}:*`, `http://${h}:*`])
+    : []
+  const img = opts.images === true ? "'self' data: https: http:" : ["'self' data:", ...hosts].join(' ')
   const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'; font-src data:`
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">

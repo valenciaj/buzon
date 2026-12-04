@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mailbox } from './api'
-import { actionsFor, boxKey, customFolders, snoozeOptions, dayGroup, emailDocument, fileSize, initials, linkify, parseBox, shortDate, unreadByRole } from './mail'
+import { actionsFor, boxKey, customFolders, snoozeOptions, dayGroup, emailDocument, fileSize, imagePlan, initials, linkify, parseBox, shortDate, unreadByRole } from './mail'
 
 const mb = (p: Partial<Mailbox>): Mailbox => ({
   id: 'x', account_id: 'a', name: 'INBOX', delimiter: '/', role: null, total: 0, unread: 0, ...p,
@@ -93,5 +93,22 @@ describe('lector', () => {
     expect(blocked).toContain("img-src 'self' data:;")
     expect(blocked).toContain("default-src 'none'")
     expect(emailDocument('', { images: true, font: 'serif' })).toContain('https: http:')
+    const some = emailDocument('', { images: ['img.x.es', 'mal host', "x.es'; script-src *"], font: 'serif' })
+    expect(some).toContain("img-src 'self' data: https://img.x.es:* http://img.x.es:*;")
+    expect(some).not.toContain('script-src')
+    expect(emailDocument('', { images: [], font: 'serif' })).toContain("img-src 'self' data:;")
+  })
+
+  it('decide qué imágenes remotas se cargan', () => {
+    const hosts = [
+      { host: 'img.x.es', images: 2, trusted: true },
+      { host: 'cdn.y.es', images: 1, trusted: false },
+    ]
+    const m = { remote_images: 3, images: { trusted_by: null, hosts } }
+    expect(imagePlan(m, false)).toEqual({ load: ['img.x.es'], blocked: 1 })
+    expect(imagePlan(m, true)).toEqual({ load: true, blocked: 0 })
+    const sender = { ...m, images: { trusted_by: { kind: 'sender' as const, value: 'a@x.es' }, hosts } }
+    expect(imagePlan(sender, false)).toEqual({ load: true, blocked: 0 })
+    expect(imagePlan({ remote_images: 2, images: { trusted_by: null, hosts: [] } }, false)).toEqual({ load: [], blocked: 2 })
   })
 })

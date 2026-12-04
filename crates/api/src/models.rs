@@ -345,9 +345,67 @@ pub struct MessageOut {
     /// las bloquee hasta que la persona las pida.
     pub html: Option<String>,
     pub remote_images: u32,
+    /// Qué hacer con esas imágenes remotas según lo que has pedido recordar.
+    pub images: ImagesOut,
     /// Dominios de los píxeles espía que se han quitado.
     pub trackers: Vec<String>,
     pub attachments: Vec<AttachmentOut>,
+}
+
+/// Imágenes remotas de un mensaje y si se cargan solas.
+#[derive(Serialize, ToSchema)]
+pub struct ImagesOut {
+    /// Se cargan todas porque lo pediste para este mensaje, este remitente o su dominio.
+    /// Falta si no.
+    pub trusted_by: Option<TrustedByOut>,
+    /// Servidores de los que vienen, por orden de aparición.
+    pub hosts: Vec<ImageHostOut>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct TrustedByOut {
+    /// `message`, `sender` o `domain`.
+    pub kind: String,
+    /// Lo recordado: el Message-ID del mensaje, la dirección o el dominio (que puede ser
+    /// uno más general que el del remitente).
+    pub value: String,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct ImageHostOut {
+    pub host: String,
+    /// Cuántas imágenes pide el mensaje a este servidor.
+    pub images: u32,
+    /// Te fías de este servidor: sus imágenes se cargan solas en cualquier mensaje.
+    pub trusted: bool,
+}
+
+/// Algo de lo que te fías para cargar las imágenes remotas.
+#[derive(Serialize, ToSchema)]
+pub struct ImageRuleOut {
+    /// `sender`, `domain` o `host`.
+    pub kind: String,
+    pub value: String,
+    pub created_at: i64,
+}
+
+impl From<buzon_store::images::ImageRule> for ImageRuleOut {
+    fn from(r: buzon_store::images::ImageRule) -> Self {
+        ImageRuleOut {
+            kind: r.kind,
+            value: r.value,
+            created_at: r.created_at,
+        }
+    }
+}
+
+/// Cargar (o dejar de cargar) solas las imágenes remotas.
+#[derive(Deserialize, ToSchema)]
+pub struct ImageTrustInput {
+    /// `message` (ids de mensaje de Buzón), `sender` (direcciones), `domain` (dominios,
+    /// incluye sus subdominios) o `host` (servidores de imágenes).
+    pub kind: String,
+    pub values: Vec<String>,
 }
 
 #[derive(Serialize, ToSchema)]

@@ -13,6 +13,7 @@ import { AccountForm, EMPTY_ACCOUNT } from '../components/AccountForm'
 import { LabelsAndRules } from '../components/LabelsAndRules'
 import { ApiPanel } from '../components/ApiPanel'
 import { MailPrefs } from '../components/MailPrefs'
+import { ImagePrefs } from '../components/ImagePrefs'
 import { manualUrl } from '../lib/manual'
 import { Icon } from '../components/mail/Icons'
 import { useConfirm } from '../components/Confirm'
@@ -129,6 +130,7 @@ function LookTab({ me }: { me: Me }) {
         options={(['es', 'en'] as const).map((l) => ({ value: l, label: t(`languages.${l}`) }))} />
       <LookPicker value={me.preferences} onChange={save} />
       <MailPrefs value={me.preferences} onChange={save} />
+      <ImagePrefs />
     </section>
   )
 }

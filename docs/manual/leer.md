@@ -18,6 +18,8 @@ Los mensajes se muestran del más antiguo al más reciente, con el último abier
 
 **Imágenes remotas.** Para que nadie sepa cuándo abres su correo, Buzón no carga las imágenes de internet hasta que pulsas **Mostrar imágenes**. Además quita los **píxeles espía** (imágenes invisibles que avisan al remitente de que has leído el correo) y te dice de quién eran.
 
+Si te fías de alguien, pulsa **Mostrar siempre** junto a **Mostrar imágenes** y elige qué recordar: **este mensaje**, **este remitente**, **su dominio** (cualquier dirección de ese dominio y sus subdominios) o **los servidores** de los que vienen las imágenes (por ejemplo, el de una tienda o un boletín, aunque escriba desde varias direcciones). Desde entonces se cargan solas; encima del mensaje verás por qué, con **Dejar de cargarlas** para deshacerlo. La lista completa está en **Ajustes › Apariencia › Imágenes remotas**.
+
 **Adjuntos.** Aparecen al final de cada mensaje. Pulsa uno para descargarlo; las imágenes y los PDF se pueden ver en el navegador.
 
 ## Avisos al momento

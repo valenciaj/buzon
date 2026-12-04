@@ -3,6 +3,7 @@ pub mod auth;
 pub mod compose;
 pub mod extras;
 pub mod flow;
+pub mod images;
 pub mod invitations;
 pub mod mail;
 pub mod me;

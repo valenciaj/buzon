@@ -483,6 +483,10 @@ Date: Tue, 27 Oct 2026 10:00:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: mult
 
 /// Mete correo en la base de datos del usuario como lo haría la sincronización.
 async fn seed_mail(t: &T, cookie: &str) -> (Id, Id) {
+    seed_raw(t, cookie, RAW).await
+}
+
+async fn seed_raw(t: &T, cookie: &str, raw: &str) -> (Id, Id) {
     let me = t.call("GET", "/api/v1/me", Some(cookie), None).await;
     let user: Id = me.body["id"].as_str().unwrap().parse().unwrap();
     let accounts = t.call("GET", "/api/v1/accounts", Some(cookie), None).await;
@@ -498,21 +502,116 @@ async fn seed_mail(t: &T, cookie: &str) -> (Id, Id) {
     let msg_id = Id::new();
     let raw_dir = user_raw_dir(t.dir.path(), user);
     std::fs::create_dir_all(&raw_dir).unwrap();
-    std::fs::write(raw_dir.join(format!("{msg_id}.eml")), RAW).unwrap();
+    std::fs::write(raw_dir.join(format!("{msg_id}.eml")), raw).unwrap();
     let m = buzon_sync::parse::parse(
-        RAW.as_bytes(),
+        raw.as_bytes(),
         Envelope {
             id: msg_id,
             account_id: account,
             mailbox_id: inbox.id,
             uid: 1,
-            size: RAW.len() as u32,
+            size: raw.len() as u32,
             flags: Flags::default(),
             fallback_date: 0,
         },
     );
     let thread = udb.insert_message(&m).await.unwrap();
     (thread, msg_id)
+}
+
+const NEWSLETTER: &str = "From: Tienda <ofertas@news.tienda.example>\r\nTo: yo@ejemplo.es\r\nSubject: Ofertas\r\n\
+Message-ID: <n1@tienda.example>\r\nDate: Tue, 27 Oct 2026 10:00:00 +0000\r\nMIME-Version: 1.0\r\n\
+Content-Type: text/html; charset=utf-8\r\n\r\n\
+<p>Hola</p><img src=\"https://img.tienda.example/a.png\"><img src=\"https://img.tienda.example/b.png\">\
+<img src=\"https://cdn.otro.example/c.png\">\r\n";
+
+#[tokio::test]
+async fn remembers_which_remote_images_to_load() {
+    let t = app().await;
+    let cookie = t.setup().await;
+    let (thread, msg) = seed_raw(&t, &cookie, NEWSLETTER).await;
+    let url = format!("/api/v1/threads/{thread}");
+    let images = || async { t.call("GET", &url, Some(&cookie), None).await.body["messages"][0]["images"].clone() };
+    let set = |path: &'static str, kind: &'static str, values: Value| {
+        t.call(
+            "POST",
+            path,
+            Some(&cookie),
+            Some(json!({"kind": kind, "values": values})),
+        )
+    };
+
+    let img = images().await;
+    assert_eq!(img["trusted_by"], Value::Null);
+    assert_eq!(
+        img["hosts"],
+        json!([
+            {"host": "img.tienda.example", "images": 2, "trusted": false},
+            {"host": "cdn.otro.example", "images": 1, "trusted": false},
+        ])
+    );
+
+    // Por servidor: solo ese.
+    let r = set("/api/v1/images/trust", "host", json!(["IMG.tienda.example"])).await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.body);
+    let img = images().await;
+    assert_eq!(img["hosts"][0]["trusted"], true);
+    assert_eq!(img["hosts"][1]["trusted"], false);
+
+    // Por mensaje, remitente y dominio (que incluye los subdominios): todas.
+    for (kind, value, by) in [
+        ("message", msg.to_string(), "message"),
+        ("sender", "Ofertas@news.tienda.example".into(), "sender"),
+        ("domain", "tienda.example".into(), "domain"),
+    ] {
+        assert_eq!(
+            set("/api/v1/images/trust", kind, json!([value])).await.status,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(images().await["trusted_by"]["kind"], by);
+        assert_eq!(
+            set("/api/v1/images/untrust", kind, json!([value])).await.status,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(images().await["trusted_by"], Value::Null);
+    }
+
+    let list = t.call("GET", "/api/v1/images/trust", Some(&cookie), None).await;
+    assert_eq!(list.body.as_array().unwrap().len(), 1);
+    assert_eq!(list.body[0]["kind"], "host");
+    assert_eq!(list.body[0]["value"], "img.tienda.example");
+
+    for (kind, values) in [
+        ("todo", json!(["x"])),
+        ("sender", json!(["no es correo"])),
+        ("host", json!(["mal host"])),
+        ("domain", json!(["a;b"])),
+        ("host", json!([])),
+    ] {
+        assert_eq!(
+            set("/api/v1/images/trust", kind, values).await.status,
+            StatusCode::BAD_REQUEST,
+            "{kind}"
+        );
+    }
+    assert_eq!(
+        set("/api/v1/images/trust", "message", json!([Id::new().to_string()]))
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
+    // Lo de otra persona no cuenta.
+    let ana = t.invite_user(&cookie, "ana").await;
+    let other = t
+        .call(
+            "POST",
+            "/api/v1/images/trust",
+            Some(&ana),
+            Some(json!({"kind": "message", "values": [msg.to_string()]})),
+        )
+        .await;
+    assert_eq!(other.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

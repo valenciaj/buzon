@@ -11,6 +11,7 @@ Abre **Ajustes** desde la parte de abajo de la barra lateral.
 - **Tamaño del texto:** del 87,5 % al 150 %. Todo crece sin descolocarse.
 - **Densidad:** cómoda o compacta. La compacta reduce márgenes, nunca el tamaño del texto.
 - **Envío y avisos:** tiempo para deshacer un envío y notificaciones del navegador.
+- **Imágenes remotas:** remitentes, dominios y servidores cuyas imágenes se cargan solas (ver [Leer el correo](./leer)). Pulsa **Quitar** para que vuelvan a bloquearse.
 
 ![Ajustes de apariencia](/img/es/apariencia.png)
 

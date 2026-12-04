@@ -18,6 +18,8 @@ Messages are shown oldest to newest, with the last one open. Tap a message's hea
 
 **Remote images.** So nobody knows when you open their email, Buzón doesn't load images from the internet until you click **Show images**. It also removes **tracking pixels** (invisible images that tell the sender you've read the email) and tells you who they came from.
 
+If you trust someone, click **Always show** next to **Show images** and choose what to remember: **this message**, **this sender**, **their domain** (any address at that domain and its subdomains) or **the servers** the images come from (for example a shop's or a newsletter's, even if it writes from several addresses). From then on they load automatically; above the message you'll see why, with **Stop loading them** to undo it. The full list is in **Settings › Appearance › Remote images**.
+
 **Attachments.** They appear at the end of each message. Click one to download it; images and PDFs can be viewed in the browser.
 
 ## Live updates
