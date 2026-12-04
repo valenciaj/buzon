@@ -128,9 +128,27 @@ export interface Message {
   text: string | null
   html: string | null
   remote_images: number
+  images: MessageImages
   /** Dominios de los píxeles espía quitados. */
   trackers: string[]
   attachments: AttachmentInfo[]
+}
+
+export type ImageTrustKind = 'message' | 'sender' | 'domain' | 'host'
+
+/** Imágenes remotas de un mensaje y si se cargan solas. */
+export interface MessageImages {
+  /** Se cargan todas por lo que pediste recordar: el mensaje, el remitente o su dominio. */
+  trusted_by: { kind: 'message' | 'sender' | 'domain'; value: string } | null
+  /** Servidores de los que vienen, con cuántas pide a cada uno y si te fías de él. */
+  hosts: { host: string; images: number; trusted: boolean }[]
+}
+
+/** Remitente, dominio o servidor cuyas imágenes se cargan solas. */
+export interface ImageRule {
+  kind: 'sender' | 'domain' | 'host'
+  value: string
+  created_at: number
 }
 
 export interface Thread {
@@ -477,6 +495,10 @@ export const api = {
   senders: (status?: SenderStatus, account?: string) => call<SenderSummary[]>('GET', `/senders${query({ status, account })}`),
   decideSender: (email: string, status: SenderStatus, bucket?: Bucket) =>
     call<Sender>('PUT', '/senders', { email, status, bucket }),
+  imageRules: () => call<ImageRule[]>('GET', '/images/trust'),
+  /** `message` va con ids de mensaje; el resto, con direcciones, dominios o servidores. */
+  trustImages: (kind: ImageTrustKind, values: string[]) => call<void>('POST', '/images/trust', { kind, values }),
+  untrustImages: (kind: ImageTrustKind, values: string[]) => call<void>('POST', '/images/untrust', { kind, values }),
   setFlow: (threads: string[], change: FlowChange) => call<void>('POST', '/threads/flow', { threads, ...change }),
   setNote: (id: string, note: string) => call<void>('PUT', `/threads/${id}/note`, { note }),
   tokens: () => call<ApiToken[]>('GET', '/tokens'),

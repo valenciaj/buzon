@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type Addr, type Bucket, type FlowChange, type Mailbox, type Message, type Thread } from '../../lib/api'
-import { emailDocument, fileSize, initials, linkify, longDate, shortDate, type MailAction } from '../../lib/mail'
+import { emailDocument, fileSize, imagePlan, initials, linkify, longDate, shortDate, type MailAction } from '../../lib/mail'
 import {
   addrText, emptyCompose, forwardHtml, pickIdentity, prefixSubject, quoteHtml, replyRecipients, signatureHtml,
 } from '../../lib/compose'
@@ -10,6 +10,7 @@ import { useCompose } from '../compose/ComposerProvider'
 import { FONTS } from '../../lib/look'
 import { Alert } from '../ui'
 import { Icon } from './Icons'
+import { ImagesBlocked, ImagesTrusted } from './Images'
 import { LabelMenu, MoveMenu, SnoozeMenu } from './Menus'
 import { useScreen } from './Screener'
 import { LabelChip } from './ThreadList'
@@ -302,7 +303,8 @@ function MessageView({ message: m, thread, font, initiallyOpen }: { message: Mes
   const reply = useReply(m, thread)
   const many = m.to.length + m.cc.length > 1
   const [open, setOpen] = useState(initiallyOpen)
-  const [images, setImages] = useState(false)
+  const [shown, setShown] = useState(false)
+  const images = imagePlan(m, shown)
   const name = m.from?.name || m.from?.email || '?'
   const files = m.attachments.filter((a) => !a.inline)
   const preview = (m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140)
@@ -335,15 +337,10 @@ function MessageView({ message: m, thread, font, initiallyOpen }: { message: Mes
               <span>{t('flow.trackers', { count: m.trackers.length, list: m.trackers.join(', ') })}</span>
             </p>
           )}
-          {m.html && m.remote_images > 0 && !images && (
-            <div className="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[color-mix(in_srgb,var(--good)_40%,var(--line))] bg-[color-mix(in_srgb,var(--good)_8%,var(--surface))] px-3 py-2 text-sm">
-              <Icon name="shield" className="shrink-0 text-good" />
-              <span className="min-w-0 flex-1">{t('mail.imagesBlocked', { count: m.remote_images })}</span>
-              <button className="btn min-h-8 px-3 py-1 text-sm" onClick={() => setImages(true)}>{t('mail.showImages')}</button>
-            </div>
-          )}
+          {m.html && m.remote_images > 0 && <ImagesTrusted message={m} />}
+          {m.html && images.blocked > 0 && <ImagesBlocked message={m} blocked={images.blocked} onShow={() => setShown(true)} />}
           {m.html ? (
-            <EmailFrame html={m.html} images={images} font={font} title={m.subject} />
+            <EmailFrame html={m.html} images={images.load} font={font} title={m.subject} />
           ) : (
             <div className="whitespace-pre-wrap px-4 pb-4 pt-1 [overflow-wrap:anywhere]">
               {linkify(m.text ?? '').map((p, i) => p.href
@@ -388,10 +385,12 @@ function MessageView({ message: m, thread, font, initiallyOpen }: { message: Mes
  * Muestra el HTML de un correo aislado: iframe con sandbox (sin scripts) y CSP que
  * bloquea lo remoto. Se ajusta a la altura del contenido.
  */
-function EmailFrame({ html, images, font, title }: { html: string; images: boolean; font: string; title: string }) {
+function EmailFrame({ html, images, font, title }: { html: string; images: true | string[]; font: string; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(200)
   const stack = FONTS[font as keyof typeof FONTS]?.stack ?? FONTS.atkinson.stack
+  // La lista de servidores llega nueva en cada render: el efecto depende de su contenido.
+  const loaded = images === true ? '*' : images.join(' ')
 
   useEffect(() => {
     const frame = ref.current
@@ -411,7 +410,7 @@ function EmailFrame({ html, images, font, title }: { html: string; images: boole
       frame.removeEventListener('load', fit)
       ro?.disconnect()
     }
-  }, [html, images])
+  }, [html, loaded])
 
   return (
     <div className="mx-4 mb-4 overflow-hidden rounded-lg border border-line bg-white">

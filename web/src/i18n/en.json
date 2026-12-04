@@ -692,5 +692,35 @@
     "notifyUnsupported": "This browser doesn't support notifications.",
     "notifyDenied": "The browser is blocking them. Allow them in the site settings.",
     "installHint": "On your phone, add Buzón to the home screen to use it like an app."
+  },
+  "images": {
+    "title": "Remote images",
+    "hint": "Buzón doesn't load images from the internet until you ask. These load on their own; to add more, click “Always show” on an email.",
+    "none": "You haven't asked to load any automatically yet.",
+    "remove": "Remove",
+    "kinds": {
+      "sender": "Sender",
+      "domain": "Domain (and its subdomains)",
+      "host": "Image server"
+    },
+    "always": "Always show",
+    "alwaysFrom": "Always load images from…",
+    "optMessage": "This message",
+    "optSender": "This sender",
+    "optDomain": "Their domain",
+    "optHosts_one": "This server",
+    "optHosts_other": "These servers",
+    "thisMessage": "this message",
+    "domainOf": "anyone at {{domain}}",
+    "remembered": "Images from {{what}} will load automatically.",
+    "forgotten": "Images from {{what}} won't load automatically anymore.",
+    "loaded": {
+      "message": "Images in this message load automatically, as you asked.",
+      "sender": "Images from {{what}} load automatically, as you asked.",
+      "domain": "Images from {{what}} load automatically, as you asked.",
+      "host_one": "Images from {{what}} load automatically because you trust that server.",
+      "host_other": "Images from {{what}} load automatically because you trust those servers."
+    },
+    "stop": "Stop loading them"
   }
 }

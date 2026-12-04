@@ -692,5 +692,35 @@
     "notifyUnsupported": "Este navegador no admite notificaciones.",
     "notifyDenied": "El navegador las tiene bloqueadas. Permítelas en los ajustes del sitio.",
     "installHint": "En el móvil, añade Buzón a la pantalla de inicio para usarlo como una app."
+  },
+  "images": {
+    "title": "Imágenes remotas",
+    "hint": "Buzón no carga las imágenes de internet hasta que se lo pides. Estas se cargan solas; para añadir más, pulsa «Mostrar siempre» en un correo.",
+    "none": "Todavía no has pedido cargar ninguna sola.",
+    "remove": "Quitar",
+    "kinds": {
+      "sender": "Remitente",
+      "domain": "Dominio (y sus subdominios)",
+      "host": "Servidor de imágenes"
+    },
+    "always": "Mostrar siempre",
+    "alwaysFrom": "Cargar siempre las imágenes de…",
+    "optMessage": "Este mensaje",
+    "optSender": "Este remitente",
+    "optDomain": "Su dominio",
+    "optHosts_one": "Este servidor",
+    "optHosts_other": "Estos servidores",
+    "thisMessage": "este mensaje",
+    "domainOf": "cualquier dirección de {{domain}}",
+    "remembered": "Las imágenes de {{what}} se cargarán solas.",
+    "forgotten": "Las imágenes de {{what}} ya no se cargarán solas.",
+    "loaded": {
+      "message": "Las imágenes de este mensaje se cargan solas, como pediste.",
+      "sender": "Las imágenes de {{what}} se cargan solas, como pediste.",
+      "domain": "Las imágenes de {{what}} se cargan solas, como pediste.",
+      "host_one": "Las imágenes de {{what}} se cargan solas porque te fías de ese servidor.",
+      "host_other": "Las imágenes de {{what}} se cargan solas porque te fías de esos servidores."
+    },
+    "stop": "Dejar de cargarlas"
   }
 }

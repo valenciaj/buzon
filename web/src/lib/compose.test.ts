@@ -7,7 +7,8 @@ import {
 const msg = (over: Partial<Message> = {}): Message => ({
   id: 'm', mailbox_id: 'b', trackers: [], subject: 'Cena', from: { name: 'Ana', email: 'ana@x.es' },
   to: [{ name: null, email: 'yo@x.es' }, { name: 'Luis', email: 'luis@x.es' }], cc: [{ name: null, email: 'eva@x.es' }],
-  date: 0, seen: true, flagged: false, answered: false, text: 'Hola\n\n¿Vienes?', html: null, remote_images: 0, attachments: [],
+  date: 0, seen: true, flagged: false, answered: false, text: 'Hola\n\n¿Vienes?', html: null, remote_images: 0,
+  images: { trusted_by: null, hosts: [] }, attachments: [],
   ...over,
 })
 

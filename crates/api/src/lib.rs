@@ -30,7 +30,9 @@ pub mod session;
 mod validate;
 
 use error::{ApiError, ApiResult};
-use routes::{accounts, auth, compose, extras, flow, invitations, mail, me, oauth, organize, setup, tokens, webhooks};
+use routes::{
+    accounts, auth, compose, extras, flow, images, invitations, mail, me, oauth, organize, setup, tokens, webhooks,
+};
 
 pub struct AppState {
     pub db: AppDb,
@@ -271,6 +273,7 @@ impl AppState {
         accounts::list, accounts::create, accounts::update, accounts::remove, accounts::sync,
         oauth::providers, oauth::start, oauth::callback,
         mail::mailboxes, mail::threads, mail::thread, mail::update_thread, mail::attachment, mail::events,
+        images::list, images::trust, images::untrust,
         compose::identities, compose::create_identity, compose::update_identity, compose::delete_identity,
         compose::upload, compose::delete_upload,
         compose::drafts, compose::create_draft, compose::update_draft, compose::delete_draft,
@@ -433,6 +436,8 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/threads/{id}", get(mail::thread).patch(mail::update_thread))
         .route("/messages/{id}/attachments/{index}", get(mail::attachment))
         .route("/events", get(mail::events))
+        .route("/images/trust", get(images::list).post(images::trust))
+        .route("/images/untrust", post(images::untrust))
         .route("/identities", get(compose::identities).post(compose::create_identity))
         .route(
             "/identities/{id}",

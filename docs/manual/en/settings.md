@@ -11,6 +11,7 @@ Open **Settings** from the bottom of the sidebar.
 - **Text size:** from 87.5% to 150%. Everything grows without breaking.
 - **Density:** comfortable or compact. Compact reduces spacing, never the text size.
 - **Sending and notifications:** time to undo a send, and browser notifications.
+- **Remote images:** senders, domains and servers whose images load automatically (see [Reading mail](./reading)). Click **Remove** to block them again.
 
 ![Appearance settings](/img/en/apariencia.png)
 
