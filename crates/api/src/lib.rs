@@ -289,7 +289,8 @@ impl AppState {
         organize::labels, organize::create_label, organize::update_label, organize::delete_label,
         organize::rules, organize::create_rule, organize::update_rule, organize::delete_rule,
         organize::book, organize::create_entry, organize::update_entry, organize::delete_entry, organize::import_vcard,
-        flow::counts, flow::senders, flow::decide, flow::set_flow, flow::set_note,
+        flow::counts, flow::senders, flow::decide, flow::known, flow::forget, flow::set_flow, flow::set_note,
+        flow::rules, flow::create_rule, flow::delete_rule,
         tokens::list, tokens::create, tokens::revoke,
         webhooks::list, webhooks::create, webhooks::update, webhooks::remove, webhooks::test,
         webhooks::deliveries, webhooks::redeliver,
@@ -303,7 +304,7 @@ impl AppState {
         (name = "mail", description = "Carpetas, hilos, mensajes y avisos en vivo"),
         (name = "compose", description = "Redactar y enviar: identidades, firmas, borradores y adjuntos"),
         (name = "organize", description = "Mover y borrar hilos, etiquetas, filtros automáticos y contactos"),
-        (name = "flow", description = "Modo Enfoque: filtro de remitentes, Principal/Novedades/Recibos, pilas, pospuestos y notas"),
+        (name = "flow", description = "Modo Enfoque: filtro de remitentes y sus reglas, Principal/Novedades/Recibos, pilas, pospuestos y notas"),
         (name = "tokens", description = "Tokens personales de la API (solo desde la web)"),
         (name = "webhooks", description = "Avisos firmados a otras apps. Ver la descripción general para comprobar la firma"),
         (name = "invitations", description = "Registro por invitación (caduca a las 72 h)"),
@@ -481,6 +482,10 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/threads/{id}/note", put(flow::set_note))
         .route("/flow", get(flow::counts))
         .route("/senders", get(flow::senders).put(flow::decide))
+        .route("/senders/all", get(flow::known))
+        .route("/senders/{email}", delete(flow::forget))
+        .route("/sender-rules", get(flow::rules).post(flow::create_rule))
+        .route("/sender-rules/{id}", delete(flow::delete_rule))
         .route("/labels", get(organize::labels).post(organize::create_label))
         .route(
             "/labels/{id}",

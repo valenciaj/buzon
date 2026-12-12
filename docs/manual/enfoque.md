@@ -13,6 +13,24 @@ Tus contactos, y las personas a las que escribes, se aprueban solos. El correo q
 
 ![Remitentes por aprobar](/img/es/por-aprobar.png)
 
+### Reglas y lista de remitentes
+
+En **Ajustes › Remitentes** puedes:
+
+- **Crear reglas** que aprueban o rechazan de antemano a quien te escriba por primera vez. Cada regla compara la dirección del remitente de una de estas formas:
+  - **Dirección:** una dirección exacta, como `ana@ejemplo.es`.
+  - **Dominio:** todo un dominio y sus subdominios, como `ejemplo.es` (vale también para `mail.ejemplo.es`).
+  - **Comodín:** la dirección entera con `*` (cualquier cosa) y `?` (un carácter), como `*@*.tienda.es` o `boletin*@*`.
+  - **Regex:** una expresión regular, sin distinguir mayúsculas, como `^(info|ventas)@.+\.com$`. Usa `^` y `$` para anclarla.
+
+  Al aprobar, eliges a dónde va su correo o lo dejas en **Automático** para que Buzón lo deduzca de cada mensaje. Una regla nueva decide también sobre quien ya esté esperando en **Por aprobar**. Si varias coinciden, manda la más concreta (dirección, dominio, comodín y regex, en ese orden) y, a igualdad, rechazar. Las reglas mandan incluso sobre tus contactos, pero no cambian lo que ya decidiste sobre alguien.
+- **Ver a los aprobados y los rechazados**, buscarlos, cambiar a dónde va su correo, rechazar a quien aprobaste o aprobar a quien rechazaste.
+- **Olvidar** a un remitente: su próximo correo vuelve a pasar por el filtro (y por las reglas).
+
+::: tip Expresiones seguras
+Las regex se comprueban al guardarlas y se ejecutan en tiempo lineal: no admiten referencias hacia atrás (`\1`) ni lookaround (`(?=…)`), y se rechazan las demasiado complejas o las que valen para cualquier dirección (como `.*`).
+:::
+
 ## Principal, Novedades y Recibos
 
 - **Principal:** las personas y lo que de verdad importa.

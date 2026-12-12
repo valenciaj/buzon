@@ -199,6 +199,7 @@
       "accounts": "Cuentas de correo",
       "invitations": "Invitaciones",
       "identities": "Identidades y firmas",
+      "senders": "Remitentes",
       "labels": "Etiquetas y filtros",
       "api": "API"
     },
@@ -756,5 +757,74 @@
       "host_other": "Las imágenes de {{what}} se cargan solas porque te fías de esos servidores."
     },
     "stop": "Dejar de cargarlas"
+  },
+  "senderRules": {
+    "title": "Reglas de remitentes",
+    "intro": "Deciden por ti cuando alguien te escribe por primera vez, sin pasar por «Por aprobar». También se aplican a quien ya esté esperando.",
+    "none": "Todavía no tienes reglas.",
+    "add": "Añadir regla",
+    "new": "Regla nueva",
+    "kind": "Comparar por",
+    "kinds": {
+      "email": "Dirección",
+      "domain": "Dominio",
+      "wildcard": "Comodín",
+      "regex": "Regex"
+    },
+    "pattern": "Patrón",
+    "placeholders": {
+      "email": "ana@ejemplo.es",
+      "domain": "ejemplo.es",
+      "wildcard": "*@*.tienda.es",
+      "regex": "^(info|ventas)@.+\\.com$"
+    },
+    "hints": {
+      "email": "Solo esa dirección exacta.",
+      "domain": "Todo el dominio y sus subdominios (mail.ejemplo.es también).",
+      "wildcard": "Sobre la dirección entera: * es cualquier cosa y ? un solo carácter.",
+      "regex": "Expresión regular sobre la dirección, sin distinguir mayúsculas. Usa ^ y $ para anclarla. No admite referencias hacia atrás ni lookaround."
+    },
+    "then": "Entonces",
+    "approve": "Aprobar",
+    "block": "Rechazar",
+    "approveShort": "Aprobar",
+    "blockShort": "Rechazar",
+    "auto": "Automático",
+    "save": "Guardar regla",
+    "delete": "Eliminar",
+    "deleteConfirm": "¿Eliminar la regla «{{pattern}}»? Lo que ya decidió se queda como está.",
+    "created_zero": "Regla creada.",
+    "created_one": "Regla creada. Ha decidido sobre 1 remitente que esperaba.",
+    "created_other": "Regla creada. Ha decidido sobre {{count}} remitentes que esperaban.",
+    "errors": {
+      "pattern_empty": "Escribe el patrón.",
+      "pattern_too_long": "El patrón no puede pasar de 256 caracteres.",
+      "bad_email": "Escribe una dirección completa, como ana@ejemplo.es.",
+      "bad_domain": "Escribe un dominio, como ejemplo.es.",
+      "matches_all": "Ese patrón vale para cualquier dirección. Hazlo más concreto.",
+      "bad_regex": "La expresión regular no es válida.",
+      "regex_too_big": "La expresión regular es demasiado compleja. Simplifícala.",
+      "duplicate": "Ya tienes esa regla."
+    }
+  },
+  "knownSenders": {
+    "title": "Remitentes",
+    "intro": "Quién puede escribirte y a dónde va su correo. Olvidar a alguien hace que su próximo correo vuelva a pasar por el filtro.",
+    "show": "Mostrar",
+    "approved": "Aprobados",
+    "blocked": "Rechazados",
+    "search": "Buscar remitente",
+    "count_one": "{{count}} remitente",
+    "count_other": "{{count}} remitentes",
+    "none": {
+      "approved": "Todavía no has aprobado a nadie.",
+      "blocked": "No has rechazado a nadie."
+    },
+    "noMatch": "Nadie coincide con la búsqueda.",
+    "more": "Mostrar más",
+    "block": "Rechazar",
+    "forget": "Olvidar",
+    "forgetConfirm": "¿Olvidar a {{name}}? Su próximo correo volverá a pasar por el filtro.",
+    "forgotten": "{{name}} olvidado."
   }
 }

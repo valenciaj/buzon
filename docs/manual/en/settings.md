@@ -40,6 +40,10 @@ If the administrator hasn't set up Google sign-in, you can add Gmail like any ot
 
 The addresses you write from: each account's own and its aliases, each with its display name and signature. See [Writing](./writing#signatures-and-identities).
 
+## Senders
+
+Rules to approve or screen out in advance by address, domain, wildcard or regex, and the list of approved and screened-out senders. See [Focus mode](./focus#sender-rules-and-list).
+
 ## Labels and filters
 
 Create, rename and color labels, and set up automatic filters. See [Organizing](./organizing#labels).

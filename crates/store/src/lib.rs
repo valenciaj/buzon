@@ -13,6 +13,7 @@ pub mod images;
 pub mod mail;
 pub mod organize;
 pub mod passkeys;
+pub mod screening;
 pub mod tokens;
 pub mod user;
 

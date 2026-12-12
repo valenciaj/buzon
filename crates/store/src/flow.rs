@@ -213,8 +213,26 @@ impl UserDb {
             .bind(&email)
             .fetch_one(&self.pool)
             .await?;
-        let status = if fresh && !known { "pending" } else { "approved" };
-        let bucket = if BUCKETS.contains(&kind) { kind } else { "principal" };
+        let mut status = if fresh && !known { "pending" } else { "approved" };
+        let mut bucket = if BUCKETS.contains(&kind) { kind } else { "principal" };
+        // Las reglas mandan sobre quien escribe por primera vez (aunque sea un contacto).
+        // Solo se cargan si el remitente es nuevo: lo normal es que ya se le conozca.
+        let seen: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM senders WHERE email = ?)")
+            .bind(&email)
+            .fetch_one(&self.pool)
+            .await?;
+        let rules = if seen {
+            None
+        } else {
+            Some(self.sender_rule_set().await?)
+        };
+        let rule = rules.as_ref().and_then(|set| set.find(&email));
+        if let Some(r) = rule {
+            status = &r.status;
+            if BUCKETS.contains(&r.bucket.as_str()) {
+                bucket = &r.bucket;
+            }
+        }
         sqlx::query(
             "INSERT INTO senders (email, name, status, bucket, created_at) VALUES (?, ?, ?, ?, ?) \
              ON CONFLICT (email) DO NOTHING",

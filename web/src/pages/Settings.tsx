@@ -12,6 +12,7 @@ import { TotpPanel } from '../components/TotpPanel'
 import { PasskeyPanel } from '../components/PasskeyPanel'
 import { AccountForm, EMPTY_ACCOUNT } from '../components/AccountForm'
 import { LabelsAndRules } from '../components/LabelsAndRules'
+import { SendersPanel } from '../components/SendersPanel'
 import { ApiPanel } from '../components/ApiPanel'
 import { MailPrefs } from '../components/MailPrefs'
 import { ImagePrefs } from '../components/ImagePrefs'
@@ -19,7 +20,7 @@ import { manualUrl } from '../lib/manual'
 import { Icon } from '../components/mail/Icons'
 import { useConfirm } from '../components/Confirm'
 
-const TABS = ['look', 'security', 'accounts', 'identities', 'labels', 'api', 'invitations'] as const
+const TABS = ['look', 'security', 'accounts', 'identities', 'senders', 'labels', 'api', 'invitations'] as const
 type Tab = (typeof TABS)[number]
 
 export default function Settings({ me }: { me: Me }) {
@@ -46,6 +47,7 @@ export default function Settings({ me }: { me: Me }) {
       {current === 'security' && <SecurityTab me={me} />}
       {current === 'accounts' && <AccountsTab />}
       {current === 'identities' && <IdentitiesTab />}
+      {current === 'senders' && <SendersPanel />}
       {current === 'labels' && <LabelsAndRules />}
       {current === 'api' && <ApiPanel />}
       {current === 'invitations' && me.is_admin && <InvitationsTab />}
