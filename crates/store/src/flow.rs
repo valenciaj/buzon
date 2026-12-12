@@ -313,23 +313,53 @@ impl UserDb {
     /// Remitentes con correo en la entrada, con lo último que han escrito.
     /// Sin `status`, todos; sin `account`, de todas las cuentas.
     pub async fn senders(&self, status: Option<&str>, account: Option<Id>) -> Result<Vec<SenderSummary>> {
+        Ok(self.senders_page(status, account, "", -1, 0).await?.1)
+    }
+
+    /// Como [`UserDb::senders`], pero buscando `q` en la dirección y el nombre y con una
+    /// página (`limit` negativo: todos). Devuelve el total con ese filtro y la página.
+    pub async fn senders_page(
+        &self,
+        status: Option<&str>,
+        account: Option<Id>,
+        q: &str,
+        limit: i64,
+        offset: i64,
+    ) -> Result<(i64, Vec<SenderSummary>)> {
+        let like = crate::like_pattern(q);
         // `from_addr` conserva las mayúsculas con que llega y `senders.email` está en minúsculas:
         // se comparan sin distinguirlas, como al decidir a qué bandeja va cada hilo.
-        let rows = sqlx::query(
+        macro_rules! grouped {
+            () => {
+                "FROM senders s JOIN messages m ON m.from_addr = s.email COLLATE NOCASE JOIN mailboxes mb ON mb.id = m.mailbox_id \
+                 WHERE mb.role = 'inbox' AND (?1 IS NULL OR s.status = ?1) AND (?2 IS NULL OR m.account_id = ?2) \
+                 AND (s.email LIKE ?3 ESCAPE '\\' OR s.name LIKE ?3 ESCAPE '\\') GROUP BY s.email"
+            };
+        }
+        let total: i64 = sqlx::query_scalar(concat!("SELECT COUNT(*) FROM (SELECT s.email ", grouped!(), ")"))
+            .bind(status)
+            .bind(account.map(b))
+            .bind(&like)
+            .fetch_one(&self.pool)
+            .await?;
+        let rows = sqlx::query(concat!(
             "SELECT s.email, s.name, s.status, s.bucket, COUNT(DISTINCT m.thread_id) AS threads, MAX(m.date) AS last_date, \
              (SELECT m4.thread_id FROM messages m4 WHERE m4.from_addr = s.email COLLATE NOCASE \
                AND (?2 IS NULL OR m4.account_id = ?2) ORDER BY m4.date DESC LIMIT 1) AS last_thread, \
              (SELECT m4.subject FROM messages m4 WHERE m4.from_addr = s.email COLLATE NOCASE \
-               AND (?2 IS NULL OR m4.account_id = ?2) ORDER BY m4.date DESC LIMIT 1) AS last_subject \
-             FROM senders s JOIN messages m ON m.from_addr = s.email COLLATE NOCASE JOIN mailboxes mb ON mb.id = m.mailbox_id \
-             WHERE mb.role = 'inbox' AND (?1 IS NULL OR s.status = ?1) AND (?2 IS NULL OR m.account_id = ?2) \
-             GROUP BY s.email ORDER BY last_date DESC",
-        )
+               AND (?2 IS NULL OR m4.account_id = ?2) ORDER BY m4.date DESC LIMIT 1) AS last_subject ",
+            grouped!(),
+            " ORDER BY last_date DESC, s.email LIMIT ?4 OFFSET ?5"
+        ))
         .bind(status)
         .bind(account.map(b))
+        .bind(&like)
+        .bind(limit)
+        .bind(offset)
         .fetch_all(&self.pool)
         .await?;
-        rows.iter()
+        let list = rows
+            .iter()
             .map(|r| {
                 let last: Option<Vec<u8>> = r.try_get("last_thread")?;
                 Ok(SenderSummary {
@@ -340,7 +370,8 @@ impl UserDb {
                     last_date: r.try_get::<Option<i64>, _>("last_date")?.unwrap_or(0),
                 })
             })
-            .collect()
+            .collect::<Result<Vec<_>>>()?;
+        Ok((total, list))
     }
 
     /// Mete o saca hilos de las pilas y los pospone. Devuelve cuántos existían.
@@ -412,7 +443,7 @@ impl UserDb {
         };
         // «Por aprobar» cuenta remitentes, no hilos: los mismos que muestra su lista.
         let mut out = FlowCounts {
-            screener: self.senders(Some("pending"), account).await?.len() as i64,
+            screener: self.senders_page(Some("pending"), account, "", 0, 0).await?.0,
             ..FlowCounts::default()
         };
         for (view, unread, slot) in [
@@ -504,6 +535,15 @@ mod tests {
         assert_eq!(db.flow_counts(None).await.unwrap().screener, 1);
         assert_eq!(db.flow_counts(Some(acc)).await.unwrap().screener, 1);
         assert_eq!(db.senders(Some("pending"), Some(acc)).await.unwrap().len(), 1);
+        // Búsqueda y páginas.
+        let (total, page) = db.senders_page(Some("pending"), None, "PROVEEDOR", 1, 0).await.unwrap();
+        assert_eq!((total, page.len()), (1, 1));
+        let (total, page) = db.senders_page(Some("pending"), None, "", 1, 1).await.unwrap();
+        assert_eq!((total, page.len()), (1, 0));
+        assert_eq!(
+            db.senders_page(Some("pending"), None, "nadie", 10, 0).await.unwrap().0,
+            0
+        );
 
         // Con otra cuenta seleccionada, ni en la lista ni en el contador.
         let other = Id::new();

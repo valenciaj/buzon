@@ -1,13 +1,14 @@
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type Bucket, type SenderSummary } from '../../lib/api'
 import { initials, shortDate } from '../../lib/mail'
 import { useToast } from '../Toaster'
-import { Alert } from '../ui'
+import { Alert, Pager } from '../ui'
 import { Icon } from './Icons'
 
 const BUCKETS: Bucket[] = ['principal', 'news', 'receipts']
+const PAGE = 25
 
 /** Decidir sobre un remitente: aprobar (a una bandeja) o rechazar. */
 export function useScreen() {
@@ -38,8 +39,21 @@ export function Screener({ account, selected, onOpen, onMenu, onBlocked }: {
   onBlocked: () => void
 }) {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: ['senders', 'pending', account ?? null], queryFn: () => api.senders('pending', account) })
-  const list = q.data ?? []
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const text = search.trim()
+  const q = useQuery({
+    queryKey: ['senders', 'pending', account ?? null, text, page],
+    queryFn: () => api.sendersPage({ status: 'pending', account, q: text, offset: page * PAGE, limit: PAGE }),
+    placeholderData: keepPreviousData,
+  })
+  const list = q.data?.senders ?? []
+  const total = q.data?.total ?? 0
+  // Al decidir sobre el último de una página, se vuelve a la anterior.
+  const emptyPage = q.isSuccess && !q.isPlaceholderData && list.length === 0 && page > 0
+  useEffect(() => {
+    if (emptyPage) setPage(Math.max(0, Math.ceil(total / PAGE) - 1))
+  }, [emptyPage, total])
   return (
     <>
       <header className="flex flex-col gap-1 border-b border-line px-[var(--pad)] py-3">
@@ -51,17 +65,23 @@ export function Screener({ account, selected, onOpen, onMenu, onBlocked }: {
           <button className="btn btn-ghost px-2.5 text-sm" onClick={onBlocked}>{t('flow.seeBlocked')}</button>
         </div>
         <p className="text-sm text-muted">{t('flow.screenerIntro')}</p>
+        {(total > 0 || text) && (
+          <input type="search" className="input mt-1.5" value={search} aria-label={t('flow.screenerSearch')}
+            placeholder={t('flow.screenerSearch')} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
+        )}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4" role="list" aria-label={t('flow.views.screener')}>
         {q.isError && <div className="p-4"><Alert>{t('common.error')}</Alert></div>}
         {q.isLoading && <p className="p-6 text-muted">{t('common.loading')}</p>}
-        {q.isSuccess && list.length === 0 && (
+        {q.isSuccess && list.length === 0 && text && <p className="px-6 py-12 text-center text-muted">{t('knownSenders.noMatch')}</p>}
+        {q.isSuccess && list.length === 0 && !text && (
           <div className="px-6 py-12 text-center text-muted">
             <b className="block text-fg">{t('flow.screenerEmpty')}</b>
             {t('flow.screenerEmptyBody')}
           </div>
         )}
         {list.map((s) => <SenderRow key={s.email} sender={s} selected={selected === s.last_thread} onOpen={onOpen} />)}
+        <Pager className="px-[var(--pad)] pt-3" page={page} size={PAGE} total={total} onChange={setPage} />
       </div>
     </>
   )

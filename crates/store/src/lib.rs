@@ -40,6 +40,14 @@ pub enum Error {
     MissingFolder(String),
 }
 
+/// `%texto%` para LIKE con `ESCAPE '\\'`, sin que `%` o `_` del texto hagan de comodín.
+pub(crate) fn like_pattern(q: &str) -> String {
+    format!(
+        "%{}%",
+        q.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+    )
+}
+
 pub(crate) fn map_unique(e: sqlx::Error) -> Error {
     match &e {
         sqlx::Error::Database(d) if d.is_unique_violation() => Error::Duplicate,

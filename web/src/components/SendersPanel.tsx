@@ -1,16 +1,16 @@
-import { useState } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   api, ApiError, type Bucket, type KnownSender, type SenderRule, type SenderRuleInput, type SenderRuleKind,
 } from '../lib/api'
-import { Alert, Segmented } from './ui'
+import { Alert, Pager, Segmented } from './ui'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toaster'
 
 const KINDS: SenderRuleKind[] = ['email', 'domain', 'wildcard', 'regex']
 const BUCKETS: Bucket[] = ['principal', 'news', 'receipts']
-const PAGE = 50
+const PAGE = 25
 
 /** Lo que cambia al decidir sobre remitentes: listas, bandejas y contadores. */
 function useRefresh() {
@@ -146,52 +146,68 @@ function RuleForm({ onDone }: { onDone: () => void }) {
 
 function Known() {
   const { t } = useTranslation()
+  const accounts = useQuery({ queryKey: ['accounts'], queryFn: api.accounts })
   const [status, setStatus] = useState<'approved' | 'blocked'>('approved')
+  const [bucket, setBucket] = useState<Bucket | ''>('')
+  const [account, setAccount] = useState('')
   const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
   const search = q.trim()
-  const list = useInfiniteQuery({
-    queryKey: ['known-senders', status, search],
-    queryFn: ({ pageParam }) => api.knownSenders({ status, q: search, offset: pageParam, limit: PAGE }),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => {
-      const got = pages.reduce((n, p) => n + p.senders.length, 0)
-      return got < last.total ? got : undefined
-    },
+  const filter = { status, bucket: status === 'approved' ? bucket || undefined : undefined, account: account || undefined, q: search }
+  const list = useQuery({
+    queryKey: ['known-senders', filter, page],
+    queryFn: () => api.knownSenders({ ...filter, offset: page * PAGE, limit: PAGE }),
+    placeholderData: keepPreviousData,
   })
-  const senders = list.data?.pages.flatMap((p) => p.senders) ?? []
-  const total = list.data?.pages[0]?.total ?? 0
+  const senders = list.data?.senders ?? []
+  const total = list.data?.total ?? 0
+  // Si la página se queda vacía (por rechazar u olvidar al último), a la anterior.
+  const emptyPage = list.isSuccess && !list.isPlaceholderData && senders.length === 0 && page > 0
+  useEffect(() => {
+    if (emptyPage) setPage(Math.max(0, Math.ceil(total / PAGE) - 1))
+  }, [emptyPage, total])
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(0) }
+  const filtered = !!(search || filter.bucket || filter.account)
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-xl font-bold">{t('knownSenders.title')}</h2>
       <p className="text-muted">{t('knownSenders.intro')}</p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="sm:flex-1">
-          <Segmented label={t('knownSenders.show')} value={status}
-            options={[
-              { value: 'approved' as const, label: t('knownSenders.approved') },
-              { value: 'blocked' as const, label: t('knownSenders.blocked') },
-            ]}
-            onChange={setStatus} />
-        </div>
-        <input type="search" className="input sm:w-64" aria-label={t('knownSenders.search')} placeholder={t('knownSenders.search')}
-          value={q} onChange={(e) => setQ(e.target.value)} />
+      <Segmented label={t('knownSenders.show')} value={status}
+        options={[
+          { value: 'approved' as const, label: t('knownSenders.approved') },
+          { value: 'blocked' as const, label: t('knownSenders.blocked') },
+        ]}
+        onChange={reset(setStatus)} />
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <input type="search" className="input" aria-label={t('knownSenders.search')} placeholder={t('knownSenders.search')}
+          value={q} onChange={(e) => reset(setQ)(e.target.value)} />
+        {status === 'approved' && (
+          <select className="input sm:w-auto" aria-label={t('flow.goesTo')} value={bucket}
+            onChange={(e) => reset(setBucket)(e.target.value as Bucket | '')}>
+            <option value="">{t('knownSenders.anyBucket')}</option>
+            {BUCKETS.map((b) => <option key={b} value={b}>{t(`flow.buckets.${b}`)}</option>)}
+          </select>
+        )}
+        {(accounts.data?.length ?? 0) > 1 && (
+          <select className="input sm:w-auto" aria-label={t('rules.account')} value={account}
+            onChange={(e) => reset(setAccount)(e.target.value)}>
+            <option value="">{t('rules.anyAccount')}</option>
+            {accounts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        )}
       </div>
-      {list.isSuccess && (
+      {list.isSuccess && total <= PAGE && (
         <p className="text-sm text-muted" aria-live="polite">{t('knownSenders.count', { count: total })}</p>
       )}
       {list.isSuccess && senders.length === 0 && (
-        <p className="text-muted">{search ? t('knownSenders.noMatch') : t(`knownSenders.none.${status}`)}</p>
+        <p className="text-muted">{filtered ? t('knownSenders.noMatch') : t(`knownSenders.none.${status}`)}</p>
       )}
       {senders.length > 0 && (
-        <ul className="card divide-y divide-line">
+        <ul className={`card divide-y divide-line ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
           {senders.map((s) => <li key={s.email}><SenderRow sender={s} /></li>)}
         </ul>
       )}
-      {list.hasNextPage && (
-        <button className="btn self-center" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-          {t('knownSenders.more')}
-        </button>
-      )}
+      <Pager page={page} size={PAGE} total={total} onChange={setPage} />
     </section>
   )
 }

@@ -598,7 +598,8 @@
       "unsnooze_other": "{{count}} no longer snoozed.",
       "approved": "{{name}} approved: their email goes to {{bucket}}.",
       "blocked": "{{name}} screened out."
-    }
+    },
+    "screenerSearch": "Search senders"
   },
   "api": {
     "intro": "Connect Buzón to scripts and other apps (n8n, Zapier, Home Assistant…).",
@@ -821,10 +822,17 @@
       "blocked": "You haven't screened anyone out."
     },
     "noMatch": "No one matches the search.",
-    "more": "Show more",
     "block": "Screen out",
     "forget": "Forget",
     "forgetConfirm": "Forget {{name}}? Their next email will go through the screener again.",
-    "forgotten": "{{name}} forgotten."
+    "forgotten": "{{name}} forgotten.",
+    "anyBucket": "All boxes"
+  },
+  "pager": {
+    "label": "Pages",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "page": "{{page}} / {{pages}}",
+    "prev": "Previous page",
+    "next": "Next page"
   }
 }
