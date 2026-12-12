@@ -53,7 +53,8 @@ export default function Settings({ me }: { me: Me }) {
   )
 }
 
-/** Pestañas en una fila que se desliza con el dedo o la rueda, sin barra de desplazamiento. */
+/** Pestañas en una fila que se desliza con el dedo, la rueda o las flechas de los lados,
+ *  sin barra de desplazamiento. Cada flecha aparece solo si se puede ir hacia su lado. */
 function SettingsTabs({ tabs, current }: { tabs: Tab[]; current: Tab }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLElement>(null)
@@ -82,8 +83,23 @@ function SettingsTabs({ tabs, current }: { tabs: Tab[]; current: Tab }) {
     ref.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [current])
 
+  // Desliza unos dos tercios del ancho visible, para no perder de vista la pestaña del borde.
+  const slide = (dir: -1 | 1) => {
+    const el = ref.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.66, behavior: 'smooth' })
+  }
+  const canLeft = more === 'left' || more === 'both'
+  const canRight = more === 'right' || more === 'both'
+  const arrow = 'absolute top-1/2 z-10 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-fg'
+
   return (
-    <div className="-mx-4 border-b border-line px-4">
+    <div className="relative -mx-4 border-b border-line px-4">
+      {canLeft && (
+        <button type="button" onClick={() => slide(-1)} aria-label={t('settings.tabsPrev')} title={t('settings.tabsPrev')}
+          className={`${arrow} left-1`}>
+          <Icon name="back" />
+        </button>
+      )}
       <nav ref={ref} data-more={more} className="tabs-scroll flex gap-1 overflow-x-auto"
         onWheel={(e) => {
           // La rueda vertical también desliza las pestañas.
@@ -96,6 +112,12 @@ function SettingsTabs({ tabs, current }: { tabs: Tab[]; current: Tab }) {
           </NavLink>
         ))}
       </nav>
+      {canRight && (
+        <button type="button" onClick={() => slide(1)} aria-label={t('settings.tabsNext')} title={t('settings.tabsNext')}
+          className={`${arrow} right-1`}>
+          <Icon name="next" />
+        </button>
+      )}
     </div>
   )
 }

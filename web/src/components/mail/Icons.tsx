@@ -15,6 +15,7 @@ const PATHS: Record<string, React.ReactNode> = {
   folder: <path d="M3 6h6l2 2h10v11H3z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   back: <path d="M15 5l-7 7 7 7" />,
+  next: <path d="M9 5l7 7-7 7" />,
   arrowLeft: <path d="M19 12H5M11 6l-6 6 6 6" />,
   star: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />,
   clip: <path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7" />,

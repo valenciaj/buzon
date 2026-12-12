@@ -192,7 +192,9 @@
       "labels": "Etiquetas y filtros",
       "api": "API"
     },
-    "back": "Volver al correo"
+    "back": "Volver al correo",
+    "tabsPrev": "Pestañas anteriores",
+    "tabsNext": "Más pestañas"
   },
   "totp": {
     "title": "Verificación en dos pasos",
