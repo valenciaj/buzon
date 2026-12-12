@@ -189,6 +189,7 @@
       "accounts": "Email accounts",
       "invitations": "Invitations",
       "identities": "Identities & signatures",
+      "senders": "Senders",
       "labels": "Labels and filters",
       "api": "API"
     },
@@ -746,5 +747,74 @@
       "host_other": "Images from {{what}} load automatically because you trust those servers."
     },
     "stop": "Stop loading them"
+  },
+  "senderRules": {
+    "title": "Sender rules",
+    "intro": "They decide for you when someone writes for the first time, skipping the Screener. They also apply to anyone already waiting.",
+    "none": "You have no rules yet.",
+    "add": "Add rule",
+    "new": "New rule",
+    "kind": "Match by",
+    "kinds": {
+      "email": "Address",
+      "domain": "Domain",
+      "wildcard": "Wildcard",
+      "regex": "Regex"
+    },
+    "pattern": "Pattern",
+    "placeholders": {
+      "email": "ana@example.com",
+      "domain": "example.com",
+      "wildcard": "*@*.shop.com",
+      "regex": "^(info|sales)@.+\\.com$"
+    },
+    "hints": {
+      "email": "Only that exact address.",
+      "domain": "The whole domain and its subdomains (mail.example.com too).",
+      "wildcard": "Over the whole address: * is anything and ? a single character.",
+      "regex": "Regular expression over the address, case-insensitive. Use ^ and $ to anchor it. Backreferences and lookaround are not supported."
+    },
+    "then": "Then",
+    "approve": "Approve",
+    "block": "Screen out",
+    "approveShort": "Approve",
+    "blockShort": "Screen out",
+    "auto": "Automatic",
+    "save": "Save rule",
+    "delete": "Delete",
+    "deleteConfirm": "Delete the rule «{{pattern}}»? What it already decided stays as it is.",
+    "created_zero": "Rule created.",
+    "created_one": "Rule created. It decided on 1 waiting sender.",
+    "created_other": "Rule created. It decided on {{count}} waiting senders.",
+    "errors": {
+      "pattern_empty": "Type the pattern.",
+      "pattern_too_long": "The pattern can't be longer than 256 characters.",
+      "bad_email": "Type a full address, like ana@example.com.",
+      "bad_domain": "Type a domain, like example.com.",
+      "matches_all": "That pattern matches any address. Make it more specific.",
+      "bad_regex": "The regular expression isn't valid.",
+      "regex_too_big": "The regular expression is too complex. Simplify it.",
+      "duplicate": "You already have that rule."
+    }
+  },
+  "knownSenders": {
+    "title": "Senders",
+    "intro": "Who can write to you and where their mail goes. Forgetting someone sends their next email through the screener again.",
+    "show": "Show",
+    "approved": "Approved",
+    "blocked": "Screened out",
+    "search": "Search senders",
+    "count_one": "{{count}} sender",
+    "count_other": "{{count}} senders",
+    "none": {
+      "approved": "You haven't approved anyone yet.",
+      "blocked": "You haven't screened anyone out."
+    },
+    "noMatch": "No one matches the search.",
+    "more": "Show more",
+    "block": "Screen out",
+    "forget": "Forget",
+    "forgetConfirm": "Forget {{name}}? Their next email will go through the screener again.",
+    "forgotten": "{{name}} forgotten."
   }
 }

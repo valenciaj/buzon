@@ -1696,6 +1696,98 @@ async fn focus_flow_screener_piles_and_notes() {
 }
 
 #[tokio::test]
+async fn sender_rules_and_known_senders() {
+    let t = app().await;
+    let cookie = t.setup().await;
+    let (thread, _) = seed_mail(&t, &cookie).await;
+    let me = t.call("GET", "/api/v1/me", Some(&cookie), None).await;
+    let user: Id = me.body["id"].as_str().unwrap().parse().unwrap();
+    let udb = UserDb::open(t.dir.path(), user).await.unwrap();
+    let from = udb.thread(thread).await.unwrap().unwrap().messages[0]
+        .from
+        .clone()
+        .unwrap();
+    assert!(udb.screen_sender(&from, "principal", true).await.unwrap());
+    let domain = from.email.rsplit_once('@').unwrap().1.to_string();
+    let rule = |body: Value| t.call("POST", "/api/v1/sender-rules", Some(&cookie), Some(body));
+
+    // Patrones malos, con su código para que la interfaz los traduzca.
+    for (kind, pattern, code) in [
+        ("domain", "localhost", "bad_domain"),
+        ("email", "ana", "bad_email"),
+        ("wildcard", "*@*", "matches_all"),
+        ("regex", "(a", "bad_regex"),
+        ("regex", r"(a)\1", "bad_regex"),
+        ("regex", ".*", "matches_all"),
+        ("regex", r"(\w{50}){50}", "regex_too_big"),
+        ("glob", "x", "bad_kind"),
+    ] {
+        let r = rule(json!({"kind": kind, "pattern": pattern, "status": "approved"})).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{kind} {pattern}");
+        assert_eq!(r.body["error"], code, "{kind} {pattern}: {}", r.body);
+    }
+    let long = "a".repeat(300);
+    let r = rule(json!({"kind": "regex", "pattern": long, "status": "approved"})).await;
+    assert_eq!(r.body["error"], "pattern_too_long");
+    let r = rule(json!({"kind": "domain", "pattern": "x.es", "status": "maybe"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    // Aprobar el dominio a Novedades decide a quien esperaba.
+    let r = rule(json!({"kind": "domain", "pattern": format!("@{}", domain.to_uppercase()), "status": "approved", "bucket": "news"})).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.body);
+    assert_eq!(r.body["applied"], 1);
+    assert_eq!(r.body["rule"]["pattern"], domain);
+    let id = r.body["rule"]["id"].as_str().unwrap().to_string();
+    let r = rule(json!({"kind": "domain", "pattern": domain, "status": "blocked"})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    let r = rule(json!({"kind": "regex", "pattern": r"^promo[0-9]*@", "status": "blocked"})).await;
+    assert_eq!((r.status, r.body["applied"].as_u64()), (StatusCode::CREATED, Some(0)));
+    let list = t.call("GET", "/api/v1/sender-rules", Some(&cookie), None).await;
+    assert_eq!(list.body.as_array().unwrap().len(), 2);
+    assert_eq!(list.body[0]["kind"], "regex");
+
+    // La lista de Ajustes: aprobados, búsqueda y página.
+    let all = t
+        .call("GET", "/api/v1/senders/all?status=approved", Some(&cookie), None)
+        .await;
+    assert_eq!(all.status, StatusCode::OK, "{}", all.body);
+    assert_eq!(all.body["total"], 1);
+    assert_eq!(all.body["senders"][0]["email"], from.email.to_lowercase());
+    assert_eq!(all.body["senders"][0]["bucket"], "news");
+    assert_eq!(all.body["senders"][0]["threads"], 1);
+    let none = t
+        .call("GET", "/api/v1/senders/all?status=blocked&q=zz", Some(&cookie), None)
+        .await;
+    assert_eq!(none.body["total"], 0);
+    assert_eq!(
+        t.call("GET", "/api/v1/senders/all?status=x", Some(&cookie), None)
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
+
+    // Olvidar y borrar la regla.
+    let url = format!("/api/v1/senders/{}", from.email.to_lowercase().replace('@', "%40"));
+    assert_eq!(
+        t.call("DELETE", &url, Some(&cookie), None).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        t.call("DELETE", &url, Some(&cookie), None).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let url = format!("/api/v1/sender-rules/{id}");
+    assert_eq!(
+        t.call("DELETE", &url, Some(&cookie), None).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        t.call("DELETE", &url, Some(&cookie), None).await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
 async fn api_tokens_have_scopes_and_can_be_revoked() {
     let t = app().await;
     let admin = t.setup().await;

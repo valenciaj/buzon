@@ -184,6 +184,31 @@ export interface SenderSummary extends Sender {
   last_date: number
 }
 
+export interface KnownSender extends Sender {
+  threads: number
+  decided_at: number | null
+}
+
+export interface SenderPage {
+  total: number
+  senders: KnownSender[]
+}
+
+export type SenderRuleKind = 'email' | 'domain' | 'wildcard' | 'regex'
+
+export interface SenderRuleInput {
+  kind: SenderRuleKind
+  pattern: string
+  status: 'approved' | 'blocked'
+  /** Vacío o ausente: la que Buzón deduzca de cada mensaje. */
+  bucket?: Bucket | ''
+}
+
+export interface SenderRule extends Required<SenderRuleInput> {
+  id: string
+  created_at: number
+}
+
 export interface FlowCounts {
   screener: number
   reply_later: number
@@ -527,6 +552,12 @@ export const api = {
   senders: (status?: SenderStatus, account?: string) => call<SenderSummary[]>('GET', `/senders${query({ status, account })}`),
   decideSender: (email: string, status: SenderStatus, bucket?: Bucket) =>
     call<Sender>('PUT', '/senders', { email, status, bucket }),
+  knownSenders: (p: { status?: SenderStatus; q?: string; offset?: number; limit?: number }) =>
+    call<SenderPage>('GET', `/senders/all${query({ status: p.status, q: p.q, offset: p.offset ? String(p.offset) : undefined, limit: p.limit ? String(p.limit) : undefined })}`),
+  forgetSender: (email: string) => call<void>('DELETE', `/senders/${encodeURIComponent(email)}`),
+  senderRules: () => call<SenderRule[]>('GET', '/sender-rules'),
+  createSenderRule: (r: SenderRuleInput) => call<{ rule: SenderRule; applied: number }>('POST', '/sender-rules', r),
+  deleteSenderRule: (id: string) => call<void>('DELETE', `/sender-rules/${id}`),
   imageRules: () => call<ImageRule[]>('GET', '/images/trust'),
   /** `message` va con ids de mensaje; el resto, con direcciones, dominios o servidores. */
   trustImages: (kind: ImageTrustKind, values: string[]) => call<void>('POST', '/images/trust', { kind, values }),

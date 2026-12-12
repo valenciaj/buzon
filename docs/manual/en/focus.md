@@ -13,6 +13,24 @@ Your contacts, and people you write to, are approved automatically. Mail you alr
 
 ![Senders in the Screener](/img/en/por-aprobar.png)
 
+### Sender rules and list
+
+In **Settings › Senders** you can:
+
+- **Create rules** that approve or screen out, in advance, anyone who writes to you for the first time. Each rule matches the sender's address in one of these ways:
+  - **Address:** one exact address, like `ana@example.com`.
+  - **Domain:** a whole domain and its subdomains, like `example.com` (it also covers `mail.example.com`).
+  - **Wildcard:** the whole address with `*` (anything) and `?` (one character), like `*@*.shop.com` or `newsletter*@*`.
+  - **Regex:** a case-insensitive regular expression, like `^(info|sales)@.+\.com$`. Use `^` and `$` to anchor it.
+
+  When approving, pick where their email goes or leave it on **Automatic** so Buzón works it out from each message. A new rule also decides on anyone already waiting in the **Screener**. If several match, the most specific wins (address, domain, wildcard and regex, in that order) and, on a tie, screening out wins. Rules win even over your contacts, but they don't change what you already decided about someone.
+- **See approved and screened-out senders**, search them, change where their email goes, screen out someone you approved or approve someone you screened out.
+- **Forget** a sender: their next email goes through the Screener (and the rules) again.
+
+::: tip Safe expressions
+Regexes are checked when you save them and run in linear time: backreferences (`\1`) and lookaround (`(?=…)`) aren't supported, and overly complex ones, or ones that match any address (like `.*`), are rejected.
+:::
+
 ## Main, News and Receipts
 
 - **Main:** people and what really matters.

@@ -39,6 +39,10 @@ Si el administrador no ha configurado el acceso con Google, puedes añadir Gmail
 
 Las direcciones desde las que escribes: la de cada cuenta y sus alias, cada una con su nombre visible y su firma. Ver [Escribir](./escribir#firmas-e-identidades).
 
+## Remitentes
+
+Reglas para aprobar o rechazar de antemano por dirección, dominio, comodín o regex, y la lista de remitentes aprobados y rechazados. Ver [Modo Enfoque](./enfoque#reglas-y-lista-de-remitentes).
+
 ## Etiquetas y filtros
 
 Crea, renombra y colorea etiquetas, y define los filtros automáticos. Ver [Organizar](./organizar#etiquetas).

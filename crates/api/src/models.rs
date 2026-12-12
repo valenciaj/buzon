@@ -486,6 +486,86 @@ pub struct SenderDecision {
     pub bucket: Option<String>,
 }
 
+/// Remitente ya conocido, para administrarlo desde Ajustes.
+#[derive(Serialize, ToSchema)]
+pub struct KnownSenderOut {
+    #[serde(flatten)]
+    pub sender: SenderOut,
+    /// Conversaciones suyas en cualquier carpeta.
+    pub threads: i64,
+    /// Cuándo se decidió (Unix, segundos). Nulo si se aprobó solo, en la primera descarga.
+    pub decided_at: Option<i64>,
+}
+
+impl From<buzon_store::screening::KnownSender> for KnownSenderOut {
+    fn from(s: buzon_store::screening::KnownSender) -> Self {
+        KnownSenderOut {
+            sender: s.sender.into(),
+            threads: s.threads,
+            decided_at: s.decided_at,
+        }
+    }
+}
+
+/// Una página de remitentes conocidos.
+#[derive(Serialize, ToSchema)]
+pub struct SenderPage {
+    /// Cuántos hay en total con ese filtro.
+    pub total: i64,
+    pub senders: Vec<KnownSenderOut>,
+}
+
+/// Regla del filtro de remitentes.
+#[derive(Serialize, ToSchema)]
+pub struct SenderRuleOut {
+    #[schema(value_type = String)]
+    pub id: Id,
+    /// `email` (dirección exacta), `domain` (dominio y subdominios), `wildcard` (`*` y `?`
+    /// sobre la dirección entera) o `regex` (sin distinguir mayúsculas; sin anclas, vale
+    /// con que aparezca en la dirección).
+    pub kind: String,
+    pub pattern: String,
+    /// `approved` o `blocked`.
+    pub status: String,
+    /// Bandeja del correo aprobado. Vacía: la que Buzón deduzca de cada mensaje.
+    pub bucket: String,
+    pub created_at: i64,
+}
+
+impl From<buzon_store::screening::SenderRule> for SenderRuleOut {
+    fn from(r: buzon_store::screening::SenderRule) -> Self {
+        SenderRuleOut {
+            id: r.id,
+            kind: r.kind,
+            pattern: r.pattern,
+            status: r.status,
+            bucket: r.bucket,
+            created_at: r.created_at,
+        }
+    }
+}
+
+/// Crear una regla del filtro de remitentes.
+#[derive(Deserialize, ToSchema)]
+pub struct SenderRuleInput {
+    /// `email`, `domain`, `wildcard` o `regex`.
+    pub kind: String,
+    /// Como mucho 256 caracteres. Las regex no admiten referencias hacia atrás ni
+    /// lookaround, y se rechazan las que lo cubren todo o compilan a un autómata enorme.
+    pub pattern: String,
+    /// `approved` o `blocked`.
+    pub status: String,
+    /// `principal`, `news` o `receipts`. Sin él, la que Buzón deduzca de cada mensaje.
+    pub bucket: Option<String>,
+}
+
+/// La regla creada y a cuántos remitentes de «Por aprobar» ha decidido ya.
+#[derive(Serialize, ToSchema)]
+pub struct SenderRuleCreated {
+    pub rule: SenderRuleOut,
+    pub applied: u64,
+}
+
 /// Meter o sacar hilos de las pilas y posponerlos. Lo que falta no cambia.
 #[derive(Deserialize, ToSchema)]
 pub struct ThreadsFlow {
