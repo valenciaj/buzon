@@ -22,7 +22,9 @@
     "passwordRepeat": "Repite la contraseña",
     "passwordMismatch": "Las contraseñas no coinciden.",
     "email": "Correo de contacto",
-    "language": "Idioma"
+    "language": "Idioma",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
   },
   "languages": {
     "es": "Español",
@@ -152,7 +154,9 @@
     "title": "Entra en Buzón",
     "submit": "Entrar",
     "totp": "Código de verificación",
-    "totpHint": "Escribe el código de 6 cifras de tu app de autenticación."
+    "totpHint": "Escribe el código de 6 cifras de tu app de autenticación.",
+    "or": "o",
+    "passkey": "Entrar con una llave de acceso"
   },
   "invite": {
     "title": "Crea tu usuario de Buzón",
@@ -203,6 +207,24 @@
     "disable": "Desactivar",
     "disablePrompt": "Escribe tu contraseña para desactivarla.",
     "disabled": "Verificación en dos pasos desactivada."
+  },
+  "passkeys": {
+    "title": "Llaves de acceso",
+    "body": "Entra con la huella, la cara o el PIN de tu dispositivo, sin contraseña ni código. La llave se guarda en tu navegador, tu móvil o tu gestor de contraseñas.",
+    "none": "Aún no tienes ninguna llave de acceso.",
+    "add": "Añadir una llave de acceso",
+    "name": "Nombre de la llave",
+    "nameHint": "Para reconocerla, por ejemplo «Portátil» o «Móvil».",
+    "create": "Crear la llave",
+    "created": "Creada el {{date}}",
+    "used": "último uso el {{date}}",
+    "never": "sin usar todavía",
+    "remove": "Quitar",
+    "removeConfirm": "¿Quitar la llave «{{name}}»? Ya no podrás entrar con ella.",
+    "added": "Llave de acceso guardada. Ya puedes entrar con ella.",
+    "cancelled": "Se ha cancelado; no se ha guardado ninguna llave.",
+    "exists": "Este dispositivo ya tiene una llave de acceso para Buzón.",
+    "unsupported": "Este navegador no admite llaves de acceso. Prueba con una versión reciente de Chrome, Edge, Firefox o Safari."
   },
   "invitations": {
     "title": "Invitar a alguien",

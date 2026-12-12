@@ -22,7 +22,9 @@
     "passwordRepeat": "Repeat the password",
     "passwordMismatch": "The passwords don't match.",
     "email": "Contact email",
-    "language": "Language"
+    "language": "Language",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "languages": {
     "es": "Español",
@@ -152,7 +154,9 @@
     "title": "Sign in to Buzón",
     "submit": "Sign in",
     "totp": "Verification code",
-    "totpHint": "Enter the 6-digit code from your authenticator app."
+    "totpHint": "Enter the 6-digit code from your authenticator app.",
+    "or": "or",
+    "passkey": "Sign in with a passkey"
   },
   "invite": {
     "title": "Create your Buzón user",
@@ -203,6 +207,24 @@
     "disable": "Turn off",
     "disablePrompt": "Enter your password to turn it off.",
     "disabled": "Two-step verification is off."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "body": "Sign in with your device's fingerprint, face or PIN, with no password or code. The passkey is stored in your browser, phone or password manager.",
+    "none": "You don't have any passkeys yet.",
+    "add": "Add a passkey",
+    "name": "Passkey name",
+    "nameHint": "So you can recognise it, e.g. “Laptop” or “Phone”.",
+    "create": "Create passkey",
+    "created": "Created {{date}}",
+    "used": "last used {{date}}",
+    "never": "not used yet",
+    "remove": "Remove",
+    "removeConfirm": "Remove the passkey “{{name}}”? You won't be able to sign in with it any more.",
+    "added": "Passkey saved. You can now sign in with it.",
+    "cancelled": "Cancelled; no passkey was saved.",
+    "exists": "This device already has a passkey for Buzón.",
+    "unsupported": "This browser doesn't support passkeys. Try a recent version of Chrome, Edge, Firefox or Safari."
   },
   "invitations": {
     "title": "Invite someone",

@@ -30,6 +30,12 @@ Puedes añadir todas las cuentas que quieras y verlas **juntas** (vista unificad
 
 Para que nadie entre con solo tu contraseña, activa la verificación en dos pasos en **Ajustes › Seguridad**. Escanea el código QR con una app de autenticación (Aegis, Google Authenticator, 1Password…) y escribe el código de 6 cifras. A partir de entonces Buzón te lo pedirá al entrar.
 
+## Llaves de acceso
+
+Con una llave de acceso (*passkey*) entras con la huella, la cara o el PIN de tu dispositivo, sin escribir la contraseña ni el código. Créala en **Ajustes › Seguridad › Añadir una llave de acceso**; se guarda en tu navegador, tu móvil o tu gestor de contraseñas. Luego, en la pantalla de entrada, pulsa **Entrar con una llave de acceso**. Puedes tener varias (una por dispositivo) y quitarlas cuando quieras.
+
+En cualquier campo de contraseña, el icono del ojo muestra u oculta lo que has escrito.
+
 ## Usarlo como una app
 
 En el móvil, abre Buzón en el navegador y elige **Añadir a la pantalla de inicio**. Se abrirá a pantalla completa, como cualquier otra app. En el ordenador, Chrome y Edge ofrecen **Instalar** en la barra de direcciones.

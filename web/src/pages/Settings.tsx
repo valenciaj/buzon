@@ -9,6 +9,7 @@ import { setLanguage } from '../i18n'
 import { Alert, Field, Logo, Segmented } from '../components/ui'
 import { LookPicker } from '../components/LookPicker'
 import { TotpPanel } from '../components/TotpPanel'
+import { PasskeyPanel } from '../components/PasskeyPanel'
 import { AccountForm, EMPTY_ACCOUNT } from '../components/AccountForm'
 import { LabelsAndRules } from '../components/LabelsAndRules'
 import { ApiPanel } from '../components/ApiPanel'
@@ -137,7 +138,12 @@ function LookTab({ me }: { me: Me }) {
 
 function SecurityTab({ me }: { me: Me }) {
   const setMe = useSetMe()
-  return <TotpPanel me={me} onChange={setMe} />
+  return (
+    <div className="flex flex-col gap-10">
+      <TotpPanel me={me} onChange={setMe} />
+      <PasskeyPanel />
+    </div>
+  )
 }
 
 function AccountsTab() {

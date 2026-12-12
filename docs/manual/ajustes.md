@@ -17,7 +17,7 @@ Abre **Ajustes** desde la parte de abajo de la barra lateral.
 
 ## Seguridad
 
-Activa o desactiva la [verificación en dos pasos](./primeros-pasos#verificacion-en-dos-pasos).
+Activa o desactiva la [verificación en dos pasos](./primeros-pasos#verificacion-en-dos-pasos) y gestiona tus [llaves de acceso](./primeros-pasos#llaves-de-acceso).
 
 ## Cuentas de correo
 
