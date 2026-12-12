@@ -16,6 +16,8 @@
   --font: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   /* Textura de fondo: patrón elegido en Apariencia (ver lib/textures.ts); ninguno por defecto. */
   --texture: var(--texture-on-light, none);
+  /* Altura de la pantalla a la que el patrón ya ha desaparecido. */
+  --texture-fade: 75vh;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -51,8 +53,8 @@
 html, body, #root { height: 100%; }
 body {
   background-color: var(--bg);
-  /* Patrón de fondo, fijo al hacer scroll. */
-  background-image: var(--texture);
+  /* Patrón de fondo, fijo al hacer scroll, que se desvanece de arriba abajo hasta desaparecer. */
+  background-image: linear-gradient(to bottom, transparent, var(--bg) var(--texture-fade)), var(--texture);
   background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font);
@@ -123,7 +125,10 @@ h1, h2, h3 { text-wrap: balance; }
 
 
 /* El patrón también en los paneles (barra lateral, lista, tarjetas), alineado con el del fondo. */
-.bg-surface { background-image: var(--texture); background-attachment: fixed; }
+.bg-surface {
+  background-image: linear-gradient(to bottom, transparent, var(--surface) var(--texture-fade)), var(--texture);
+  background-attachment: fixed;
+}
 /* Muestras del selector de texturas, más marcadas para que se distingan. */
 .texture-swatch { background-image: var(--sw-light); }
 :root[data-theme="dark"] .texture-swatch { background-image: var(--sw-dark); }
