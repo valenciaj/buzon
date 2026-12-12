@@ -302,7 +302,7 @@ name = "buzon-api"
 version = "0.1.0"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "buzon-store",
  "buzon-sync",
  "futures",
@@ -353,7 +353,7 @@ version = "0.1.0"
 dependencies = [
  "ammonia",
  "async-imap",
- "base64 0.22.1",
+ "base64 0.23.1",
  "buzon-store",
  "futures",
  "lettre",
