@@ -598,7 +598,8 @@
       "unsnooze_other": "{{count}} ya no están pospuestas.",
       "approved": "{{name}} aprobado: irá a {{bucket}}.",
       "blocked": "{{name}} rechazado."
-    }
+    },
+    "screenerSearch": "Buscar remitente"
   },
   "api": {
     "intro": "Para conectar Buzón con scripts y otras apps (n8n, Zapier, Home Assistant…).",
@@ -821,10 +822,17 @@
       "blocked": "No has rechazado a nadie."
     },
     "noMatch": "Nadie coincide con la búsqueda.",
-    "more": "Mostrar más",
     "block": "Rechazar",
     "forget": "Olvidar",
     "forgetConfirm": "¿Olvidar a {{name}}? Su próximo correo volverá a pasar por el filtro.",
-    "forgotten": "{{name}} olvidado."
+    "forgotten": "{{name}} olvidado.",
+    "anyBucket": "Todas las bandejas"
+  },
+  "pager": {
+    "label": "Páginas",
+    "range": "{{from}}–{{to}} de {{total}}",
+    "page": "{{page}} / {{pages}}",
+    "prev": "Página anterior",
+    "next": "Página siguiente"
   }
 }

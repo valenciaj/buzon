@@ -1608,6 +1608,23 @@ async fn focus_flow_screener_piles_and_notes() {
         .await;
     assert_eq!(pending.body[0]["email"], from.email);
     assert_eq!(pending.body[0]["last_thread"], tid);
+    assert_eq!(pending.headers["x-total-count"], "1");
+    let page = t
+        .call(
+            "GET",
+            "/api/v1/senders?status=pending&limit=1&offset=1",
+            Some(&cookie),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (page.body.as_array().unwrap().len(), &page.headers["x-total-count"]),
+        (0, &"1".parse().unwrap())
+    );
+    let found = t
+        .call("GET", "/api/v1/senders?status=pending&q=zzz", Some(&cookie), None)
+        .await;
+    assert_eq!(found.headers["x-total-count"], "0");
     let counts = t.call("GET", "/api/v1/flow", Some(&cookie), None).await;
     assert_eq!(counts.body["screener"], 1, "{}", counts.body);
 
@@ -1759,6 +1776,18 @@ async fn sender_rules_and_known_senders() {
         .call("GET", "/api/v1/senders/all?status=blocked&q=zz", Some(&cookie), None)
         .await;
     assert_eq!(none.body["total"], 0);
+    for (query, total) in [("bucket=news", 1), ("bucket=receipts", 0)] {
+        let r = t
+            .call("GET", &format!("/api/v1/senders/all?{query}"), Some(&cookie), None)
+            .await;
+        assert_eq!(r.body["total"], total, "{query}");
+    }
+    assert_eq!(
+        t.call("GET", "/api/v1/senders/all?bucket=x", Some(&cookie), None)
+            .await
+            .status,
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(
         t.call("GET", "/api/v1/senders/all?status=x", Some(&cookie), None)
             .await

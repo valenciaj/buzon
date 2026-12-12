@@ -1,5 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Icon } from './mail/Icons'
 
 export function Logo({ size = 22 }: { size?: number }) {
   return (
@@ -96,5 +97,36 @@ export function Narrow({ children }: { children: ReactNode }) {
       <Logo />
       {children}
     </main>
+  )
+}
+
+/** Paginación: «21–40 de 85» y botones de página anterior y siguiente. `page` empieza en 0. */
+export function Pager({ page, size, total, onChange, className = '' }: {
+  page: number
+  size: number
+  total: number
+  onChange: (page: number) => void
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const pages = Math.max(1, Math.ceil(total / size))
+  if (total <= size && page === 0) return null
+  const from = Math.min(total, page * size + 1)
+  const to = Math.min(total, (page + 1) * size)
+  return (
+    <nav className={`flex items-center justify-between gap-3 ${className}`} aria-label={t('pager.label')}>
+      <span className="text-sm text-muted tabular-nums" aria-live="polite">{t('pager.range', { from, to, total })}</span>
+      <span className="flex items-center gap-1.5">
+        <button type="button" className="btn btn-ghost px-2.5" disabled={page <= 0} onClick={() => onChange(page - 1)}
+          aria-label={t('pager.prev')} title={t('pager.prev')}>
+          <Icon name="back" />
+        </button>
+        <span className="text-sm tabular-nums">{t('pager.page', { page: page + 1, pages })}</span>
+        <button type="button" className="btn btn-ghost px-2.5" disabled={page >= pages - 1} onClick={() => onChange(page + 1)}
+          aria-label={t('pager.next')} title={t('pager.next')}>
+          <Icon name="next" />
+        </button>
+      </span>
+    </nav>
   )
 }

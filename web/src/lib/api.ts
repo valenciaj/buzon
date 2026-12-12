@@ -555,8 +555,15 @@ export const api = {
   senders: (status?: SenderStatus, account?: string) => call<SenderSummary[]>('GET', `/senders${query({ status, account })}`),
   decideSender: (email: string, status: SenderStatus, bucket?: Bucket) =>
     call<Sender>('PUT', '/senders', { email, status, bucket }),
-  knownSenders: (p: { status?: SenderStatus; q?: string; offset?: number; limit?: number }) =>
-    call<SenderPage>('GET', `/senders/all${query({ status: p.status, q: p.q, offset: p.offset ? String(p.offset) : undefined, limit: p.limit ? String(p.limit) : undefined })}`),
+  knownSenders: (p: { status?: SenderStatus; bucket?: Bucket; account?: string; q?: string; offset?: number; limit?: number }) =>
+    call<SenderPage>('GET', `/senders/all${query({ ...p, offset: p.offset ? String(p.offset) : undefined, limit: p.limit ? String(p.limit) : undefined })}`),
+  /** Una página de remitentes con correo en la entrada, con el total (cabecera X-Total-Count). */
+  sendersPage: async (p: { status?: SenderStatus; account?: string; q?: string; offset: number; limit: number }) => {
+    const res = await fetch(`/api/v1/senders${query({ ...p, offset: String(p.offset), limit: String(p.limit) })}`, { credentials: 'same-origin' })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) throw new ApiError(res.status, data?.error ?? 'unknown', data?.message ?? res.statusText)
+    return { total: Number(res.headers.get('x-total-count') ?? 0), senders: data as SenderSummary[] }
+  },
   forgetSender: (email: string) => call<void>('DELETE', `/senders/${encodeURIComponent(email)}`),
   senderRules: () => call<SenderRule[]>('GET', '/sender-rules'),
   createSenderRule: (r: SenderRuleInput) => call<{ rule: SenderRule; applied: number }>('POST', '/sender-rules', r),

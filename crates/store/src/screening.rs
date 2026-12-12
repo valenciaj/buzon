@@ -212,6 +212,17 @@ impl RuleSet {
     }
 }
 
+/// Qué remitentes conocidos se listan. `None` o vacío: sin filtrar por eso.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct KnownFilter<'a> {
+    pub status: Option<&'a str>,
+    pub bucket: Option<&'a str>,
+    /// Solo quienes han escrito a esta cuenta.
+    pub account: Option<Id>,
+    /// Busca en la dirección y el nombre.
+    pub q: &'a str,
+}
+
 /// Un remitente ya conocido, para la lista de Ajustes.
 #[derive(Debug, Clone)]
 pub struct KnownSender {
@@ -317,29 +328,31 @@ impl UserDb {
         Ok(r.rows_affected() > 0)
     }
 
-    /// Remitentes ya conocidos, del último decidido al primero. `q` busca en la
-    /// dirección y el nombre. Devuelve el total y la página pedida.
-    pub async fn known_senders(
-        &self,
-        status: Option<&str>,
-        q: &str,
-        limit: i64,
-        offset: i64,
-    ) -> Result<(i64, Vec<KnownSender>)> {
-        let like = format!(
-            "%{}%",
-            q.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
-        );
+    /// Remitentes ya conocidos, del último decidido al primero. Devuelve el total con
+    /// ese filtro y la página pedida.
+    pub async fn known_senders(&self, f: &KnownFilter<'_>, limit: i64, offset: i64) -> Result<(i64, Vec<KnownSender>)> {
+        let like = crate::like_pattern(f.q);
         macro_rules! filter {
             () => {
-                " WHERE (?1 IS NULL OR status = ?1) AND (email LIKE ?2 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\')"
+                " WHERE (?1 IS NULL OR status = ?1) AND (?5 IS NULL OR bucket = ?5) \
+                 AND (email LIKE ?2 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\') \
+                 AND (?6 IS NULL OR EXISTS (SELECT 1 FROM messages ma WHERE ma.from_addr = senders.email COLLATE NOCASE \
+                      AND ma.account_id = ?6))"
             };
         }
-        let total: i64 = sqlx::query_scalar(concat!("SELECT COUNT(*) FROM senders", filter!()))
-            .bind(status)
-            .bind(&like)
-            .fetch_one(&self.pool)
-            .await?;
+        let total: i64 = sqlx::query_scalar(concat!(
+            "SELECT COUNT(*) FROM senders",
+            filter!(),
+            " AND ?3 IS NOT NULL AND ?4 IS NOT NULL"
+        ))
+        .bind(f.status)
+        .bind(&like)
+        .bind(limit)
+        .bind(offset)
+        .bind(f.bucket)
+        .bind(f.account.map(b))
+        .fetch_one(&self.pool)
+        .await?;
         let rows = sqlx::query(concat!(
             "SELECT email, name, status, bucket, decided_at, \
              (SELECT COUNT(DISTINCT m.thread_id) FROM messages m WHERE m.from_addr = senders.email COLLATE NOCASE) AS threads \
@@ -347,10 +360,12 @@ impl UserDb {
             filter!(),
             " ORDER BY COALESCE(decided_at, created_at) DESC, email LIMIT ?3 OFFSET ?4"
         ))
-        .bind(status)
+        .bind(f.status)
         .bind(&like)
         .bind(limit)
         .bind(offset)
+        .bind(f.bucket)
+        .bind(f.account.map(b))
         .fetch_all(&self.pool)
         .await?;
         let list = rows
@@ -508,13 +523,28 @@ mod tests {
         );
 
         // Lista de Ajustes: filtra por estado y busca; olvidar devuelve al filtro.
-        let (total, list) = db.known_senders(Some("approved"), "TIENDA", 50, 0).await.unwrap();
+        let f = |status: Option<&'static str>, q: &'static str| KnownFilter {
+            status,
+            q,
+            ..Default::default()
+        };
+        let (total, list) = db.known_senders(&f(Some("approved"), "TIENDA"), 50, 0).await.unwrap();
         assert_eq!((total, list.len()), (2, 2));
-        let (total, _) = db.known_senders(Some("blocked"), "", 50, 0).await.unwrap();
+        let (total, _) = db.known_senders(&f(Some("blocked"), ""), 50, 0).await.unwrap();
         assert_eq!(total, 1);
-        let (total, page) = db.known_senders(None, "", 1, 1).await.unwrap();
+        let (total, page) = db.known_senders(&f(None, ""), 1, 1).await.unwrap();
         assert_eq!((total, page.len()), (4, 1));
-        assert_eq!(db.known_senders(None, "%", 50, 0).await.unwrap().0, 0);
+        assert_eq!(db.known_senders(&f(None, "%"), 50, 0).await.unwrap().0, 0);
+        let receipts = KnownFilter {
+            bucket: Some("receipts"),
+            ..f(Some("approved"), "")
+        };
+        assert_eq!(db.known_senders(&receipts, 50, 0).await.unwrap().0, 2);
+        let other = KnownFilter {
+            account: Some(Id::new()),
+            ..f(None, "")
+        };
+        assert_eq!(db.known_senders(&other, 50, 0).await.unwrap().0, 0);
         assert!(db.forget_sender("ana@amiga.es").await.unwrap());
         assert!(!db.forget_sender("ana@amiga.es").await.unwrap());
         assert!(db

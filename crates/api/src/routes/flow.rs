@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use buzon_store::flow::{FlowChange, BUCKETS, STATUSES};
-use buzon_store::screening::{self, PatternError, MAX_RULES, RULE_KINDS, RULE_STATUSES};
+use buzon_store::screening::{self, KnownFilter, PatternError, MAX_RULES, RULE_KINDS, RULE_STATUSES};
 use buzon_store::Id;
 use serde::Deserialize;
 use utoipa::IntoParams;
@@ -50,16 +50,26 @@ pub struct SenderParams {
     pub status: Option<String>,
     /// Solo quienes han escrito a esta cuenta. Sin ella, todas.
     pub account: Option<String>,
+    /// Busca en la dirección y el nombre.
+    pub q: Option<String>,
+    /// Cuántos devolver (1 a 200). Sin él, todos.
+    pub limit: Option<i64>,
+    /// Cuántos saltarse, para paginar.
+    pub offset: Option<i64>,
 }
 
-/// Remitentes con correo en la entrada. Con `status=pending`, los que esperan aprobación.
+/// Remitentes con correo en la entrada, del que escribió último al primero. Con
+/// `status=pending`, los que esperan aprobación. La cabecera `X-Total-Count` dice
+/// cuántos hay en total con ese filtro, para paginar.
 #[utoipa::path(get, path = "/api/v1/senders", tag = "flow", params(SenderParams),
-    responses((status = 200, body = Vec<SenderSummaryOut>), (status = 400, body = ErrorBody)))]
+    responses((status = 200, body = Vec<SenderSummaryOut>,
+        headers(("X-Total-Count" = i64, description = "Total con ese filtro"))),
+        (status = 400, body = ErrorBody)))]
 pub async fn senders(
     State(st): State<Arc<AppState>>,
     cu: CurrentUser,
     Query(p): Query<SenderParams>,
-) -> ApiResult<Json<Vec<SenderSummaryOut>>> {
+) -> ApiResult<([(&'static str, String); 1], Json<Vec<SenderSummaryOut>>)> {
     if let Some(s) = &p.status {
         if !STATUSES.contains(&s.as_str()) {
             return Err(ApiError::bad_request("Ese estado no existe."));
@@ -67,8 +77,16 @@ pub async fn senders(
     }
     let account = parse_account(p.account.as_deref())?;
     let udb = st.user_db(cu.user.id).await?;
-    let list = udb.senders(p.status.as_deref(), account).await?;
-    Ok(Json(list.into_iter().map(Into::into).collect()))
+    let limit = p.limit.map_or(-1, |l| l.clamp(1, 200));
+    let offset = p.offset.unwrap_or(0).max(0);
+    let q: String = p.q.unwrap_or_default().chars().take(200).collect();
+    let (total, list) = udb
+        .senders_page(p.status.as_deref(), account, &q, limit, offset)
+        .await?;
+    Ok((
+        [("x-total-count", total.to_string())],
+        Json(list.into_iter().map(Into::into).collect()),
+    ))
 }
 
 /// Aprueba o rechaza a un remitente, o cambia la bandeja a la que va su correo.
@@ -104,6 +122,10 @@ pub async fn decide(
 pub struct KnownParams {
     /// `pending`, `approved` o `blocked`. Sin él, todos.
     pub status: Option<String>,
+    /// `principal`, `news` o `receipts`. Sin él, todas.
+    pub bucket: Option<String>,
+    /// Solo quienes han escrito a esta cuenta. Sin ella, todas.
+    pub account: Option<String>,
     /// Busca en la dirección y el nombre.
     pub q: Option<String>,
     /// Cuántos devolver (1 a 200; 50 si no se dice).
@@ -126,11 +148,23 @@ pub async fn known(
             return Err(ApiError::bad_request("Ese estado no existe."));
         }
     }
+    if let Some(b) = &p.bucket {
+        if !BUCKETS.contains(&b.as_str()) {
+            return Err(ApiError::bad_request("Esa bandeja no existe."));
+        }
+    }
+    let account = parse_account(p.account.as_deref())?;
     let limit = p.limit.unwrap_or(50).clamp(1, 200);
     let offset = p.offset.unwrap_or(0).max(0);
     let q: String = p.q.unwrap_or_default().chars().take(200).collect();
     let udb = st.user_db(cu.user.id).await?;
-    let (total, list) = udb.known_senders(p.status.as_deref(), &q, limit, offset).await?;
+    let filter = KnownFilter {
+        status: p.status.as_deref(),
+        bucket: p.bucket.as_deref(),
+        account,
+        q: &q,
+    };
+    let (total, list) = udb.known_senders(&filter, limit, offset).await?;
     Ok(Json(SenderPage {
         total,
         senders: list.into_iter().map(Into::into).collect(),
