@@ -93,6 +93,16 @@
       "compact": "Compacta"
     },
     "densityHint": "Compacta reduce márgenes, nunca el tamaño del texto.",
+    "texture": "Textura de fondo",
+    "textures": {
+      "none": "Ninguna",
+      "hexagons": "Hexágonos",
+      "circles": "Círculos",
+      "waves": "Ondas",
+      "triangles": "Triángulos",
+      "crosses": "Cruces"
+    },
+    "textureHint": "Un patrón suave detrás del correo. Nunca tapa el texto.",
     "preview": "Al final somos ocho para el sábado. ¿Te encargas tú del vino? Il1 O0 rn m"
   },
   "account": {

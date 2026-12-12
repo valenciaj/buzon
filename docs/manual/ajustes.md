@@ -10,6 +10,7 @@ Abre **Ajustes** desde la parte de abajo de la barra lateral.
 - **Fuente:** por defecto, Atkinson Hyperlegible Next, diseñada para leerse con facilidad (distingue bien la l, la I y el 1, o la O y el 0). También hay Inter, Source Sans 3, IBM Plex Sans, Lexend y la fuente del sistema.
 - **Tamaño del texto:** del 87,5 % al 150 %. Todo crece sin descolocarse.
 - **Densidad:** cómoda o compacta. La compacta reduce márgenes, nunca el tamaño del texto.
+- **Textura de fondo:** ninguna (por defecto), hexágonos, círculos, ondas, triángulos o cruces. Es un patrón suave detrás del correo que no tapa el texto.
 - **Envío y avisos:** tiempo para deshacer un envío y notificaciones del navegador.
 - **Imágenes remotas:** remitentes, dominios y servidores cuyas imágenes se cargan solas (ver [Leer el correo](./leer)). Pulsa **Quitar** para que vuelvan a bloquearse.
 

@@ -6,6 +6,7 @@ export type Mode = 'focus' | 'classic'
 export type AccountView = 'unified' | 'per_account'
 export type Font = 'atkinson' | 'inter' | 'source-sans' | 'plex' | 'lexend' | 'system'
 export type Density = 'comfortable' | 'compact'
+export type Texture = 'none' | 'hexagons' | 'circles' | 'waves' | 'triangles' | 'crosses'
 export type Language = 'es' | 'en'
 
 export interface Preferences {
@@ -15,6 +16,8 @@ export interface Preferences {
   font: Font
   font_size: number
   density: Density
+  /** Patrón de fondo; `none` por defecto. */
+  texture: Texture
   /** Segundos para deshacer un envío: 0, 5, 10, 20 o 30. */
   undo_send: number
 }
