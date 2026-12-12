@@ -14,6 +14,9 @@
   --warn: #8f5b00;
   --crit: #b42318;
   --font: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  /* Textura de fondo: grano fino casi imperceptible (SVG, sin imágenes). */
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glow: color-mix(in srgb, var(--accent) 7%, transparent);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,12 +24,14 @@
     --bg: #0f1217; --surface: #161a21; --surface-2: #1d222b; --line: #2a313c;
     --fg: #e6e9ef; --muted: #9ba5b6; --accent: #8fa6ff; --on-accent: #0f1217;
     --good: #5cc98f; --warn: #e3b048; --crit: #f08a80; color-scheme: dark;
+    --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1217; --surface: #161a21; --surface-2: #1d222b; --line: #2a313c;
   --fg: #e6e9ef; --muted: #9ba5b6; --accent: #8fa6ff; --on-accent: #0f1217;
   --good: #5cc98f; --warn: #e3b048; --crit: #f08a80; color-scheme: dark;
+  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -46,7 +51,10 @@
 
 html, body, #root { height: 100%; }
 body {
-  background: var(--bg);
+  background-color: var(--bg);
+  /* Grano suave + un halo muy tenue del color de acento arriba. Fijo al hacer scroll. */
+  background-image: var(--texture), radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%);
+  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font);
   line-height: 1.5;
