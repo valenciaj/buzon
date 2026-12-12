@@ -834,5 +834,33 @@
     "page": "{{page}} / {{pages}}",
     "prev": "Página anterior",
     "next": "Página siguiente"
+  },
+  "assistant": {
+    "title": "Asistente (Jev)",
+    "intro": "Jev, de TypeSafe AI, te sugiere a quién aprobar en «Por aprobar», propone reglas de remitentes a partir de lo que ya has decidido y etiquetas para el correo nuevo. Tus reglas y filtros siempre mandan.",
+    "mode": "Modo",
+    "modes": {
+      "off": "Apagado",
+      "suggest": "Solo sugerencias",
+      "auto": "Etiquetar solo"
+    },
+    "modeHint": {
+      "off": "No se envía nada a Jev.",
+      "suggest": "Sugiere; tú decides con un toque.",
+      "auto": "Además, pone la etiqueta sola cuando está muy seguro. A quién aprobar lo sigues decidiendo tú."
+    },
+    "privacy": "Solo se envía el remitente y el asunto, nunca el contenido del correo. Si Jev no responde, todo sigue igual, sin sugerencias.",
+    "suggests": "Sugerencia:",
+    "approveTo": "aprobar, a {{bucket}}",
+    "block": "rechazar",
+    "apply": "Aplicar",
+    "proposals": "Reglas sugeridas",
+    "proposalsIntro": "Salen de lo que ya has decidido. Crea las que te sirvan; las descartadas no vuelven.",
+    "because_one": "Por {{count}} remitente: {{examples}}",
+    "because_other": "Por {{count}} remitentes, como {{examples}}",
+    "createRule": "Crear regla",
+    "dismiss": "Descartar",
+    "labelHint": "Etiqueta sugerida:",
+    "addLabel": "Ponerla"
   }
 }

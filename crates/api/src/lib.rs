@@ -19,6 +19,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use utoipa::OpenApi;
 use utoipa_scalar::{Scalar, Servable};
 
+pub mod assistant;
 pub mod error;
 pub mod hooks;
 pub mod metrics;
@@ -32,8 +33,8 @@ pub mod webauthn;
 
 use error::{ApiError, ApiResult};
 use routes::{
-    accounts, auth, compose, extras, flow, images, invitations, mail, me, oauth, organize, passkeys, setup, tokens,
-    webhooks,
+    accounts, assistant as assist, auth, compose, extras, flow, images, invitations, mail, me, oauth, organize,
+    passkeys, setup, tokens, webhooks,
 };
 
 pub struct AppState {
@@ -68,6 +69,8 @@ pub struct AppState {
     /// Token para `GET /metrics`; sin él, la ruta no existe.
     pub metrics_token: Option<String>,
     pub counters: metrics::Counters,
+    /// Asistente (Jev). `None`: no configurado, y todo lo suyo está apagado.
+    pub jev: Option<Arc<assistant::Jev>>,
     pub(crate) started_at: i64,
     user_dbs: Mutex<HashMap<Id, UserDb>>,
     opening: tokio::sync::Mutex<()>,
@@ -105,6 +108,7 @@ impl AppState {
             draft_seq: std::sync::atomic::AtomicU64::new(0),
             metrics_token: None,
             counters: metrics::Counters::default(),
+            jev: None,
             started_at: buzon_store::now(),
             user_dbs: Mutex::new(HashMap::new()),
             opening: tokio::sync::Mutex::new(()),
@@ -291,6 +295,7 @@ impl AppState {
         organize::book, organize::create_entry, organize::update_entry, organize::delete_entry, organize::import_vcard,
         flow::counts, flow::senders, flow::decide, flow::known, flow::forget, flow::set_flow, flow::set_note,
         flow::rules, flow::create_rule, flow::delete_rule,
+        assist::senders, assist::rule_proposals, assist::dismiss_rule, assist::dismiss_label,
         tokens::list, tokens::create, tokens::revoke,
         webhooks::list, webhooks::create, webhooks::update, webhooks::remove, webhooks::test,
         webhooks::deliveries, webhooks::redeliver,
@@ -305,6 +310,7 @@ impl AppState {
         (name = "compose", description = "Redactar y enviar: identidades, firmas, borradores y adjuntos"),
         (name = "organize", description = "Mover y borrar hilos, etiquetas, filtros automáticos y contactos"),
         (name = "flow", description = "Modo Enfoque: filtro de remitentes y sus reglas, Principal/Novedades/Recibos, pilas, pospuestos y notas"),
+        (name = "assistant", description = "Asistente opcional con Jev (TypeSafe AI): sugiere a quién aprobar, reglas de remitentes y etiquetas. Apagado salvo que el servidor lo configure y el usuario lo active; solo envía remitente y asunto"),
         (name = "tokens", description = "Tokens personales de la API (solo desde la web)"),
         (name = "webhooks", description = "Avisos firmados a otras apps. Ver la descripción general para comprobar la firma"),
         (name = "invitations", description = "Registro por invitación (caduca a las 72 h)"),
@@ -480,6 +486,10 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/threads/labels", post(organize::label_threads))
         .route("/threads/flow", post(flow::set_flow))
         .route("/threads/{id}/note", put(flow::set_note))
+        .route("/threads/{id}/label-suggestion", delete(assist::dismiss_label))
+        .route("/assistant/senders", post(assist::senders))
+        .route("/assistant/rule-proposals", get(assist::rule_proposals))
+        .route("/assistant/rule-proposals/dismiss", post(assist::dismiss_rule))
         .route("/flow", get(flow::counts))
         .route("/senders", get(flow::senders).put(flow::decide))
         .route("/senders/all", get(flow::known))
@@ -516,6 +526,7 @@ pub fn api_router(state: Arc<AppState>) -> Router {
 /// Arranca las tareas de fondo: webhooks y envíos programados.
 pub fn start_background(state: Arc<AppState>) {
     hooks::start(state.clone());
+    assistant::start(state.clone());
     scheduler::start(state);
 }
 

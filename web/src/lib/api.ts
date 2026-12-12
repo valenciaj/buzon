@@ -8,6 +8,8 @@ export type Font = 'atkinson' | 'inter' | 'source-sans' | 'plex' | 'lexend' | 's
 export type Density = 'comfortable' | 'compact'
 export type Texture = 'none' | 'hexagons' | 'circles' | 'waves' | 'triangles' | 'crosses'
 export type Language = 'es' | 'en'
+/** Asistente con Jev: apagado, solo sugerencias o, además, etiquetas automáticas. */
+export type AssistantMode = 'off' | 'suggest' | 'auto'
 
 export interface Preferences {
   theme: Theme
@@ -20,6 +22,7 @@ export interface Preferences {
   texture: Texture
   /** Segundos para deshacer un envío: 0, 5, 10, 20 o 30. */
   undo_send: number
+  assistant: AssistantMode
 }
 
 export interface Me {
@@ -30,6 +33,8 @@ export interface Me {
   totp_enabled: boolean
   language: Language
   preferences: Preferences
+  /** El servidor tiene el asistente (Jev) configurado. */
+  assistant_available: boolean
 }
 
 export type Security = 'tls' | 'starttls' | 'none'
@@ -166,6 +171,8 @@ export interface Thread {
   aside: boolean
   snooze_until: number | null
   sender: Sender | null
+  /** Etiqueta que propone el asistente. */
+  suggested_label: { label: string; probability: number } | null
 }
 
 /** Bandejas y pilas del modo Enfoque. */
@@ -210,6 +217,25 @@ export interface SenderRuleInput {
 export interface SenderRule extends Required<SenderRuleInput> {
   id: string
   created_at: number
+}
+
+/** Lo que el asistente haría con un remitente por aprobar. */
+export interface SenderSuggestion {
+  email: string
+  status: 'approved' | 'blocked'
+  status_p: number
+  bucket: Bucket
+  bucket_p: number
+}
+
+/** Regla de remitentes deducida de lo ya decidido. */
+export interface RuleProposal {
+  kind: 'domain' | 'wildcard'
+  pattern: string
+  status: 'approved' | 'blocked'
+  bucket: Bucket | ''
+  count: number
+  examples: string[]
 }
 
 export interface FlowCounts {
@@ -568,6 +594,11 @@ export const api = {
   senderRules: () => call<SenderRule[]>('GET', '/sender-rules'),
   createSenderRule: (r: SenderRuleInput) => call<{ rule: SenderRule; applied: number }>('POST', '/sender-rules', r),
   deleteSenderRule: (id: string) => call<void>('DELETE', `/sender-rules/${id}`),
+  suggestSenders: (emails: string[]) => call<SenderSuggestion[]>('POST', '/assistant/senders', { emails }),
+  ruleProposals: () => call<RuleProposal[]>('GET', '/assistant/rule-proposals'),
+  dismissRuleProposal: (kind: string, pattern: string) =>
+    call<void>('POST', '/assistant/rule-proposals/dismiss', { kind, pattern }),
+  dismissLabelSuggestion: (thread: string) => call<void>('DELETE', `/threads/${thread}/label-suggestion`),
   imageRules: () => call<ImageRule[]>('GET', '/images/trust'),
   /** `message` va con ids de mensaje; el resto, con direcciones, dominios o servidores. */
   trustImages: (kind: ImageTrustKind, values: string[]) => call<void>('POST', '/images/trust', { kind, values }),

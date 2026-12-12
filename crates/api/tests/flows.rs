@@ -2687,3 +2687,376 @@ async fn live_events_end_when_the_server_stops() {
         .unwrap()
         .unwrap();
 }
+
+// ---------- Asistente (Jev) ----------
+
+/// Jev falso: responde como la API de TypeSafe (`POST /v1/systemone`) y apunta cada
+/// petición (cabecera de autorización y cuerpo). `delay` simula un Jev lento y `code`
+/// uno que falla.
+async fn fake_jev(
+    delay: std::time::Duration,
+    code: u16,
+) -> (String, tokio::sync::mpsc::UnboundedReceiver<(String, Value)>) {
+    use axum::routing::post;
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let handler = move |headers: axum::http::HeaderMap, body: String| {
+        let tx = tx.clone();
+        async move {
+            tokio::time::sleep(delay).await;
+            let req: Value = serde_json::from_str(&body).unwrap();
+            let auth = headers[header::AUTHORIZATION].to_str().unwrap().to_string();
+            let _ = tx.send((auth, req.clone()));
+            let text = req["state"].to_string().to_lowercase();
+            let mut answers = serde_json::Map::new();
+            for (k, q) in req["questions"].as_object().unwrap() {
+                let a = match (k.as_str(), q["type"].as_str().unwrap()) {
+                    ("decision", _) => {
+                        let c = if text.contains("promo") { "block" } else { "approve" };
+                        json!({"type": "choice", "choice": c, "confidence": 0.9,
+                            "probabilities": {c: 0.92, if c == "block" { "approve" } else { "block" }: 0.08}})
+                    }
+                    ("bucket", _) => json!({"type": "choice", "choice": "news", "confidence": 0.8,
+                        "probabilities": {"news": 0.81, "principal": 0.1, "receipts": 0.09}}),
+                    ("label", _) => {
+                        let c = if text.contains("fotos") { "l0" } else { "none" };
+                        json!({"type": "choice", "choice": c, "confidence": 0.9, "probabilities": {c: 0.9}})
+                    }
+                    (_, "noul") => {
+                        let p = if q["instructions"].as_str().unwrap().contains("correo-publico") {
+                            0.95
+                        } else {
+                            0.05
+                        };
+                        json!({"type": "noul", "noul": p})
+                    }
+                    _ => json!({}),
+                };
+                answers.insert(k.clone(), a);
+            }
+            let reply = json!({"model": "jev-1.14.0", "answers": answers,
+                "usage": {"input_tokens": 50, "output_tokens": 1}});
+            (StatusCode::from_u16(code).unwrap(), reply.to_string())
+        }
+    };
+    let router = Router::new().route("/v1/systemone", post(handler));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    (format!("http://127.0.0.1:{port}/v1/systemone"), rx)
+}
+
+async fn app_jev(url: &str, timeout_ms: u64) -> T {
+    let dir = tempfile::tempdir().unwrap();
+    let db = AppDb::open(&dir.path().join("app.db")).await.unwrap();
+    let mut state = AppState::new(
+        db,
+        dir.path().to_path_buf(),
+        MasterKey::generate(),
+        true,
+        Some("https://correo.test".into()),
+    );
+    state.jev = Some(Arc::new(buzon_api::assistant::Jev::new(
+        buzon_api::assistant::JevConfig {
+            api_key: "ts_prueba".into(),
+            url: url.into(),
+            model: "jev-latest".into(),
+            timeout: std::time::Duration::from_millis(timeout_ms),
+        },
+    )));
+    let state = Arc::new(state);
+    T {
+        app: buzon_api::app(state.clone(), None),
+        state,
+        dir,
+    }
+}
+
+#[tokio::test]
+async fn assistant_is_off_without_jev() {
+    let t = app().await;
+    let cookie = t.setup().await;
+    let me = t.call("GET", "/api/v1/me", Some(&cookie), None).await;
+    assert_eq!(me.body["assistant_available"], false);
+    assert_eq!(me.body["preferences"]["assistant"], "off");
+    let r = t
+        .call(
+            "PUT",
+            "/api/v1/me/preferences",
+            Some(&cookie),
+            Some(json!({"assistant": "suggest"})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    // Aunque el usuario lo active, sin Jev en el servidor no hace nada.
+    let r = t
+        .call(
+            "POST",
+            "/api/v1/assistant/senders",
+            Some(&cookie),
+            Some(json!({"emails": ["ana@ejemplo.es"]})),
+        )
+        .await;
+    assert_eq!(
+        (r.status, r.body["error"].as_str()),
+        (StatusCode::CONFLICT, Some("assistant_off"))
+    );
+    let r = t
+        .call("GET", "/api/v1/assistant/rule-proposals", Some(&cookie), None)
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn assistant_suggests_senders_rules_and_labels() {
+    let (url, mut seen) = fake_jev(std::time::Duration::ZERO, 200).await;
+    let t = app_jev(&url, 3000).await;
+    let cookie = t.setup().await;
+    let me = t.call("GET", "/api/v1/me", Some(&cookie), None).await;
+    assert_eq!(me.body["assistant_available"], true);
+    let user: Id = me.body["id"].as_str().unwrap().parse().unwrap();
+    let (thread, msg) = seed_mail(&t, &cookie).await;
+    let udb = t.state.user_db(user).await.unwrap();
+    let from = udb.thread(thread).await.unwrap().unwrap().messages[0]
+        .from
+        .clone()
+        .unwrap();
+    assert!(udb.screen_sender(&from, "principal", true).await.unwrap());
+
+    // Apagado por defecto: no se llama a Jev.
+    let emails = json!({"emails": [from.email]});
+    let r = t
+        .call("POST", "/api/v1/assistant/senders", Some(&cookie), Some(emails.clone()))
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    buzon_api::assistant::on_received(&t.state, user, msg).await;
+    assert!(seen.try_recv().is_err());
+
+    let r = t
+        .call(
+            "PUT",
+            "/api/v1/me/preferences",
+            Some(&cookie),
+            Some(json!({"assistant": "suggest"})),
+        )
+        .await;
+    assert_eq!(r.body["preferences"]["assistant"], "suggest");
+    let r = t
+        .call("POST", "/api/v1/assistant/senders", Some(&cookie), Some(emails.clone()))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    assert_eq!(r.body[0]["email"], "ana@ejemplo.es");
+    assert_eq!(
+        (r.body[0]["status"].as_str(), r.body[0]["bucket"].as_str()),
+        (Some("approved"), Some("news"))
+    );
+    assert!((r.body[0]["status_p"].as_f64().unwrap() - 0.92).abs() < 1e-9);
+    // Solo se envía lo mínimo: remitente y asunto; nunca el cuerpo.
+    let (auth, req) = seen.recv().await.unwrap();
+    assert_eq!(auth, "Bearer ts_prueba");
+    assert_eq!(req["model"], "jev-latest");
+    assert_eq!(req["state"]["sender_address"], "ana@ejemplo.es");
+    assert_eq!(req["state"]["latest_subject"], "Fotos");
+    assert!(!req.to_string().contains("Te paso las fotos"));
+    // Ya guardada: no se vuelve a preguntar.
+    let r = t
+        .call("POST", "/api/v1/assistant/senders", Some(&cookie), Some(emails))
+        .await;
+    assert_eq!(r.body.as_array().unwrap().len(), 1);
+    assert!(seen.try_recv().is_err());
+    let many: Vec<String> = (0..26).map(|i| format!("x{i}@y.es")).collect();
+    let r = t
+        .call(
+            "POST",
+            "/api/v1/assistant/senders",
+            Some(&cookie),
+            Some(json!({"emails": many})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    // Etiquetas: sugerida en modo «suggest», descartable.
+    let label = t
+        .call(
+            "POST",
+            "/api/v1/labels",
+            Some(&cookie),
+            Some(json!({"name": "Familia", "color": "#2F9A72"})),
+        )
+        .await;
+    let label_id = label.body["id"].as_str().unwrap().to_string();
+    buzon_api::assistant::on_received(&t.state, user, msg).await;
+    let (_, req) = seen.recv().await.unwrap();
+    assert_eq!(
+        req["questions"]["label"]["criteria"]["l0"],
+        "The user's label named \"Familia\"."
+    );
+    assert!(!req.to_string().contains("Te paso las fotos"));
+    let tid = thread.to_base58();
+    let detail = t
+        .call("GET", &format!("/api/v1/threads/{tid}"), Some(&cookie), None)
+        .await;
+    assert_eq!(detail.body["suggested_label"]["label"], label_id.as_str());
+    assert_eq!(detail.body["labels"], json!([]));
+    let dismiss = format!("/api/v1/threads/{tid}/label-suggestion");
+    assert_eq!(
+        t.call("DELETE", &dismiss, Some(&cookie), None).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        t.call("DELETE", &dismiss, Some(&cookie), None).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let detail = t
+        .call("GET", &format!("/api/v1/threads/{tid}"), Some(&cookie), None)
+        .await;
+    assert_eq!(detail.body["suggested_label"], Value::Null);
+
+    // Modo «auto»: con mucha seguridad, la etiqueta se pone sola.
+    t.call(
+        "PUT",
+        "/api/v1/me/preferences",
+        Some(&cookie),
+        Some(json!({"assistant": "auto"})),
+    )
+    .await;
+    buzon_api::assistant::on_received(&t.state, user, msg).await;
+    let _ = seen.recv().await.unwrap();
+    let detail = t
+        .call("GET", &format!("/api/v1/threads/{tid}"), Some(&cookie), None)
+        .await;
+    assert_eq!(detail.body["labels"], json!([label_id]));
+
+    // Los filtros del usuario mandan: si uno etiqueta el mensaje, no se pregunta a Jev.
+    t.call(
+        "POST",
+        "/api/v1/threads/labels",
+        Some(&cookie),
+        Some(json!({"threads": [tid], "remove": [label_id]})),
+    )
+    .await;
+    let r = t
+        .call(
+            "POST",
+            "/api/v1/rules",
+            Some(&cookie),
+            Some(json!({"name": "Ana", "from_has": "ana@", "label_id": label_id})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    buzon_api::assistant::on_received(&t.state, user, msg).await;
+    assert!(seen.try_recv().is_err());
+
+    // Reglas propuestas a partir de lo decidido; sin dominios de correo público.
+    for e in ["a@tienda.example", "b@tienda.example", "c@mail.tienda.example"] {
+        udb.decide_sender(e, "blocked", "").await.unwrap();
+    }
+    for e in [
+        "a@correo-publico.example",
+        "b@correo-publico.example",
+        "c@correo-publico.example",
+    ] {
+        udb.decide_sender(e, "approved", "").await.unwrap();
+    }
+    let r = t
+        .call("GET", "/api/v1/assistant/rule-proposals", Some(&cookie), None)
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    let patterns: Vec<&str> = r
+        .body
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["pattern"].as_str().unwrap())
+        .collect();
+    assert_eq!(patterns, ["tienda.example"]);
+    assert_eq!(
+        (r.body[0]["status"].as_str(), r.body[0]["count"].as_u64()),
+        (Some("blocked"), Some(3))
+    );
+    let r = t
+        .call(
+            "POST",
+            "/api/v1/assistant/rule-proposals/dismiss",
+            Some(&cookie),
+            Some(json!({"kind": "domain", "pattern": "tienda.example"})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let r = t
+        .call("GET", "/api/v1/assistant/rule-proposals", Some(&cookie), None)
+        .await;
+    assert_eq!(r.body, json!([]));
+    // La respuesta sobre dominios públicos queda guardada: no se vuelve a preguntar.
+    while seen.try_recv().is_ok() {}
+    t.call("GET", "/api/v1/assistant/rule-proposals", Some(&cookie), None)
+        .await;
+    assert!(seen.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn assistant_failures_never_break_anything() {
+    for (delay, code, timeout) in [(2000, 200, 200), (0, 500, 3000), (0, 401, 3000)] {
+        let (url, _seen) = fake_jev(std::time::Duration::from_millis(delay), code).await;
+        let t = app_jev(&url, timeout).await;
+        let cookie = t.setup().await;
+        let me = t.call("GET", "/api/v1/me", Some(&cookie), None).await;
+        let user: Id = me.body["id"].as_str().unwrap().parse().unwrap();
+        let (thread, msg) = seed_mail(&t, &cookie).await;
+        let udb = t.state.user_db(user).await.unwrap();
+        let from = udb.thread(thread).await.unwrap().unwrap().messages[0]
+            .from
+            .clone()
+            .unwrap();
+        udb.screen_sender(&from, "principal", true).await.unwrap();
+        t.call(
+            "PUT",
+            "/api/v1/me/preferences",
+            Some(&cookie),
+            Some(json!({"assistant": "auto"})),
+        )
+        .await;
+        t.call(
+            "POST",
+            "/api/v1/labels",
+            Some(&cookie),
+            Some(json!({"name": "Familia", "color": "#2F9A72"})),
+        )
+        .await;
+        let started = std::time::Instant::now();
+        let r = t
+            .call(
+                "POST",
+                "/api/v1/assistant/senders",
+                Some(&cookie),
+                Some(json!({"emails": [from.email]})),
+            )
+            .await;
+        assert_eq!(
+            (r.status, r.body.clone()),
+            (StatusCode::OK, json!([])),
+            "{delay} {code}"
+        );
+        assert!(started.elapsed() < std::time::Duration::from_millis(1500));
+        buzon_api::assistant::on_received(&t.state, user, msg).await;
+        let detail = t
+            .call(
+                "GET",
+                &format!("/api/v1/threads/{}", thread.to_base58()),
+                Some(&cookie),
+                None,
+            )
+            .await;
+        assert_eq!(detail.status, StatusCode::OK);
+        assert_eq!(
+            (detail.body["labels"].clone(), detail.body["suggested_label"].clone()),
+            (json!([]), Value::Null)
+        );
+        // El remitente sigue esperando: el usuario decide.
+        let s = udb.sender(&from.email).await.unwrap().unwrap();
+        assert_eq!(s.status, "pending");
+        let r = t
+            .call("GET", "/api/v1/assistant/rule-proposals", Some(&cookie), None)
+            .await;
+        assert_eq!(r.status, StatusCode::OK);
+    }
+}

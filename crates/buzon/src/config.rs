@@ -26,6 +26,24 @@ pub struct Config {
     pub metrics_token: Option<String>,
     /// Aplicaciones OAuth2 para conectar Gmail y Outlook sin contraseña.
     pub oauth: OAuthConfig,
+    /// Asistente con Jev (TypeSafe AI). Sin clave, apagado.
+    pub jev: Option<JevSection>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JevSection {
+    /// Clave de la API de TypeSafe (https://console.typesafe.ai). Vacía: apagado.
+    #[serde(default)]
+    pub api_key: String,
+    /// Fichero con la clave, para no dejarla en este fichero. Gana a `api_key`.
+    pub api_key_file: Option<PathBuf>,
+    /// Dirección de la API. Por defecto, la de TypeSafe.
+    pub url: Option<String>,
+    /// Modelo. Por defecto `jev-latest`.
+    pub model: Option<String>,
+    /// Lo que se espera a Jev, en milisegundos (100 a 30000; 5000 por defecto).
+    pub timeout_ms: Option<u64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -57,6 +75,7 @@ impl Default for Config {
             allow_private_webhooks: false,
             metrics_token: None,
             oauth: OAuthConfig::default(),
+            jev: None,
         }
     }
 }
@@ -93,6 +112,14 @@ mod tests {
         assert!(!c.allow_insecure_mail);
         assert!(!c.allow_private_webhooks);
         assert!(c.oauth.google.is_none() && c.oauth.microsoft.is_none());
+        assert!(c.jev.is_none());
+    }
+
+    #[test]
+    fn jev_section_parses() {
+        let c: Config = toml::from_str("[jev]\napi_key = \"ts_x\"\ntimeout_ms = 2000\n").unwrap();
+        let j = c.jev.unwrap();
+        assert_eq!((j.api_key.as_str(), j.timeout_ms, j.url), ("ts_x", Some(2000), None));
     }
 
     #[test]

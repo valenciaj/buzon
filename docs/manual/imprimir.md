@@ -23,10 +23,11 @@ next: false
 4. [Organizar](#organizar)
 5. [Modo Enfoque](#modo-enfoque)
 6. [Hoy, programados y avisos](#hoy-programados-y-avisos)
-7. [Ajustes](#ajustes)
-8. [Atajos de teclado](#atajos-de-teclado)
-9. [API y webhooks](#api-y-webhooks)
-10. [Administración](#administracion)
+7. [Asistente (Jev)](#asistente-jev)
+8. [Ajustes](#ajustes)
+9. [Atajos de teclado](#atajos-de-teclado)
+10. [API y webhooks](#api-y-webhooks)
+11. [Administración](#administracion)
 
 </div>
 
@@ -36,6 +37,7 @@ next: false
 <!--@include: ./organizar.md-->
 <!--@include: ./enfoque.md-->
 <!--@include: ./extras.md-->
+<!--@include: ./asistente.md-->
 <!--@include: ./ajustes.md-->
 <!--@include: ./atajos.md-->
 <!--@include: ./api.md-->

@@ -58,6 +58,7 @@ Everything is in `/etc/buzon/config.toml`, with comments. The most important opt
 | `allow_private_webhooks` | allows webhooks to the local network and without HTTPS |
 | `metrics_token` | turns on the Grafana metrics at `/metrics` (see below) |
 | `[oauth.google]`, `[oauth.microsoft]` | connect Gmail and Outlook without a password |
+| `[jev]` | optional assistant with Jev, by TypeSafe AI (see below) |
 
 After changing anything: `sudo systemctl restart buzon`.
 
@@ -99,6 +100,24 @@ While the app is in *testing* mode, only the test users you add on the consent s
    ```
 
 For work accounts, the Microsoft 365 administrator must have authenticated SMTP enabled for the mailboxes.
+
+## Assistant (Jev)
+
+The assistant is optional and off. To offer it to your users, create a key in the [TypeSafe AI](https://typesafe.ai) console, save it to a file and add to the configuration:
+
+```toml
+[jev]
+api_key_file = "/etc/buzon/jev.key"   # or: api_key = "…"
+# model = "jev-latest"
+# timeout_ms = 5000
+```
+
+```sh
+sudo install -m 600 -o buzon /dev/stdin /etc/buzon/jev.key   # paste the key and press Ctrl+D
+sudo systemctl restart buzon
+```
+
+Then each user turns it on in **Settings › Appearance**. Buzón calls `https://api.typesafe.ai/v1/systemone` and only sends the sender and the subject. If TypeSafe fails or takes longer than `timeout_ms`, nothing breaks: the log says `asistente: …` and users just get no suggestions.
 
 ## Backups
 

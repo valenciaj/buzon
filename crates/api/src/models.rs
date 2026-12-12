@@ -66,6 +66,17 @@ pub enum Texture {
     Crosses,
 }
 
+/// Asistente (Jev, de TypeSafe AI). `off` por defecto; `suggest` solo sugiere y `auto`
+/// además pone sola la etiqueta cuando está muy segura. Los remitentes nunca se deciden solos.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Assistant {
+    #[default]
+    Off,
+    Suggest,
+    Auto,
+}
+
 /// Preferencias de interfaz de un usuario. Se guardan en su propia base de datos.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq)]
 pub struct Preferences {
@@ -79,6 +90,8 @@ pub struct Preferences {
     pub texture: Texture,
     /// Segundos para «deshacer envío»: 0 (sin margen), 5, 10, 20 o 30.
     pub undo_send: u32,
+    /// Asistente: solo funciona si el servidor tiene Jev configurado (`Me.assistant_available`).
+    pub assistant: Assistant,
 }
 
 impl Default for Preferences {
@@ -92,6 +105,7 @@ impl Default for Preferences {
             density: Density::default(),
             texture: Texture::default(),
             undo_send: 10,
+            assistant: Assistant::default(),
         }
     }
 }
@@ -107,6 +121,7 @@ pub struct PreferencesUpdate {
     pub density: Option<Density>,
     pub texture: Option<Texture>,
     pub undo_send: Option<u32>,
+    pub assistant: Option<Assistant>,
     /// Idioma de la interfaz: `es` o `en`. Se guarda en el usuario.
     pub language: Option<String>,
 }
@@ -121,10 +136,12 @@ pub struct Me {
     pub totp_enabled: bool,
     pub language: String,
     pub preferences: Preferences,
+    /// El servidor tiene configurado el asistente (Jev). Si no, la preferencia no hace nada.
+    pub assistant_available: bool,
 }
 
 impl Me {
-    pub fn new(u: &User, preferences: Preferences) -> Self {
+    pub fn new(u: &User, preferences: Preferences, assistant_available: bool) -> Self {
         Me {
             id: u.id,
             username: u.username.clone(),
@@ -133,6 +150,7 @@ impl Me {
             totp_enabled: u.totp_enabled,
             language: u.language.clone(),
             preferences,
+            assistant_available,
         }
     }
 }
@@ -441,6 +459,8 @@ pub struct ThreadDetail {
     pub snooze_until: Option<i64>,
     /// Quien escribe el hilo y lo decidido sobre él (modo Enfoque).
     pub sender: Option<SenderOut>,
+    /// Etiqueta que propone el asistente, si la hay.
+    pub suggested_label: Option<LabelSuggestionOut>,
 }
 
 // ---------- Flujo (modo Enfoque) ----------
@@ -1172,4 +1192,84 @@ impl From<buzon_store::hooks::Delivery> for DeliveryOut {
             payload: d.payload,
         }
     }
+}
+
+// ---------- Asistente (Jev) ----------
+
+/// Lo que el asistente haría con un remitente que espera en «Por aprobar». Es solo una
+/// sugerencia: decide el usuario.
+#[derive(Serialize, ToSchema, Clone, Debug)]
+pub struct SenderSuggestionOut {
+    pub email: String,
+    /// `approved` o `blocked`.
+    pub status: String,
+    /// Probabilidad de `status`, de 0 a 1.
+    pub status_p: f64,
+    /// `principal`, `news` o `receipts`.
+    pub bucket: String,
+    pub bucket_p: f64,
+}
+
+impl From<buzon_store::assistant::SenderSuggestion> for SenderSuggestionOut {
+    fn from(s: buzon_store::assistant::SenderSuggestion) -> Self {
+        SenderSuggestionOut {
+            email: s.email,
+            status: s.status,
+            status_p: s.status_p,
+            bucket: s.bucket,
+            bucket_p: s.bucket_p,
+        }
+    }
+}
+
+/// Remitentes por aprobar para los que se quieren sugerencias (como mucho 25).
+#[derive(Deserialize, ToSchema)]
+pub struct SuggestSendersInput {
+    pub emails: Vec<String>,
+}
+
+/// Etiqueta que propone el asistente para un hilo.
+#[derive(Serialize, ToSchema, Clone, Debug)]
+pub struct LabelSuggestionOut {
+    #[schema(value_type = String)]
+    pub label: Id,
+    /// De 0 a 1.
+    pub probability: f64,
+}
+
+/// Regla de remitentes deducida de lo que ya has decidido. Para aceptarla, créala con
+/// `POST /sender-rules`; para que no vuelva a salir, `POST /assistant/rule-proposals/dismiss`.
+#[derive(Serialize, ToSchema, Clone, Debug)]
+pub struct RuleProposalOut {
+    /// `domain` o `wildcard`.
+    pub kind: String,
+    pub pattern: String,
+    /// `approved` o `blocked`.
+    pub status: String,
+    /// Vacía si los aprobados van a bandejas distintas.
+    pub bucket: String,
+    /// Cuántos remitentes decididos la cumplen.
+    pub count: usize,
+    /// Algunos de ellos, de ejemplo.
+    pub examples: Vec<String>,
+}
+
+impl From<buzon_store::assistant::RuleProposal> for RuleProposalOut {
+    fn from(p: buzon_store::assistant::RuleProposal) -> Self {
+        RuleProposalOut {
+            kind: p.kind,
+            pattern: p.pattern,
+            status: p.status,
+            bucket: p.bucket,
+            count: p.count,
+            examples: p.examples,
+        }
+    }
+}
+
+/// Una regla propuesta que no se quiere.
+#[derive(Deserialize, ToSchema)]
+pub struct RuleProposalDismiss {
+    pub kind: String,
+    pub pattern: String,
 }

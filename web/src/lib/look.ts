@@ -32,6 +32,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   density: 'comfortable',
   texture: 'none',
   undo_send: 10,
+  assistant: 'off',
 }
 
 /** Aplica tema, fuente, tamaño, densidad y textura al documento. */

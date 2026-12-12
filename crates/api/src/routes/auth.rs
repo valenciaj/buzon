@@ -72,7 +72,7 @@ pub async fn login(
     st.db.audit(Some(user.id), "auth.login", None).await?;
     let cookie = session::start(&st, &user, &headers).await?;
     let udb = st.user_db(user.id).await?;
-    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?))))
+    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some()))))
 }
 
 #[utoipa::path(post, path = "/api/v1/auth/logout", tag = "auth",

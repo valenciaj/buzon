@@ -33,3 +33,9 @@ export function useApplyUser(me: Me | null | undefined) {
     setLanguage(me.language)
   }, [me])
 }
+
+/** Si el asistente (Jev) está disponible en el servidor y encendido por el usuario. */
+export function useAssistantOn() {
+  const me = useMe()
+  return !!me.data?.assistant_available && (me.data?.preferences.assistant ?? 'off') !== 'off'
+}

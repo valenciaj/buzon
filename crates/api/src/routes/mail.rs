@@ -22,8 +22,8 @@ use utoipa::IntoParams;
 
 use crate::error::{ApiError, ApiResult, ErrorBody};
 use crate::models::{
-    AttachmentOut, ImageHostOut, ImagesOut, MailboxOut, MessageOut, ThreadDetail, ThreadOut, ThreadPage, ThreadUpdate,
-    TrustedByOut,
+    AttachmentOut, ImageHostOut, ImagesOut, LabelSuggestionOut, MailboxOut, MessageOut, ThreadDetail, ThreadOut,
+    ThreadPage, ThreadUpdate, TrustedByOut,
 };
 use crate::session::CurrentUser;
 use crate::AppState;
@@ -202,7 +202,16 @@ pub async fn thread(
                 .collect(),
         })
         .collect();
+    let suggested_label = if crate::assistant::enabled(&st, &udb).await {
+        udb.label_suggestion(t.id).await?.map(|s| LabelSuggestionOut {
+            label: s.label,
+            probability: s.probability,
+        })
+    } else {
+        None
+    };
     Ok(Json(ThreadDetail {
+        suggested_label,
         labels: udb.thread_labels(t.id).await?,
         sender: udb.thread_sender(t.id).await?.map(Into::into),
         id: t.id,
