@@ -144,6 +144,41 @@ async fn main() -> anyhow::Result<()> {
         let app = OAuthApp::microsoft(m.client_id.clone(), m.client_secret.clone(), tenant);
         state.oauth.insert(Provider::Microsoft, Arc::new(app));
     }
+    if let Some(j) = &cfg.jev {
+        let key = match &j.api_key_file {
+            Some(f) => std::fs::read_to_string(f)
+                .with_context(|| format!("leyendo la clave de Jev de {}", f.display()))?
+                .trim()
+                .to_string(),
+            None => j.api_key.trim().to_string(),
+        };
+        if key.is_empty() {
+            tracing::warn!("[jev] sin clave: el asistente queda apagado");
+        } else {
+            let url = j
+                .url
+                .clone()
+                .unwrap_or_else(|| buzon_api::assistant::DEFAULT_URL.into());
+            if !url.starts_with("https://") && !cfg.allow_private_webhooks {
+                anyhow::bail!("[jev] url debe ser https://");
+            }
+            state.jev = Some(Arc::new(buzon_api::assistant::Jev::new(
+                buzon_api::assistant::JevConfig {
+                    api_key: key,
+                    url,
+                    model: j
+                        .model
+                        .clone()
+                        .unwrap_or_else(|| buzon_api::assistant::DEFAULT_MODEL.into()),
+                    timeout: j
+                        .timeout_ms
+                        .map(|ms| std::time::Duration::from_millis(ms.clamp(100, 30_000)))
+                        .unwrap_or(buzon_api::assistant::DEFAULT_TIMEOUT),
+                },
+            )));
+            tracing::info!("asistente Jev activado");
+        }
+    }
     let state = Arc::new(state);
     buzon_api::start_background(state.clone());
     match state.start_all_accounts().await {

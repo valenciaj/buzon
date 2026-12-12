@@ -324,5 +324,5 @@ pub async fn login(
     st.db.audit(Some(user.id), "auth.login.passkey", Some(&pk.name)).await?;
     let cookie = session::start(&st, &user, &headers).await?;
     let udb = st.user_db(user.id).await?;
-    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?))))
+    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some()))))
 }

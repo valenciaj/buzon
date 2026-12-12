@@ -23,10 +23,11 @@ next: false
 4. [Organizing](#organizing)
 5. [Focus mode](#focus-mode)
 6. [Today, scheduled and reminders](#today-scheduled-and-reminders)
-7. [Settings](#settings)
-8. [Keyboard shortcuts](#keyboard-shortcuts)
-9. [API and webhooks](#api-and-webhooks)
-10. [Administration](#administration)
+7. [Assistant (Jev)](#assistant-jev)
+8. [Settings](#settings)
+9. [Keyboard shortcuts](#keyboard-shortcuts)
+10. [API and webhooks](#api-and-webhooks)
+11. [Administration](#administration)
 
 </div>
 
@@ -36,6 +37,7 @@ next: false
 <!--@include: ./organizing.md-->
 <!--@include: ./focus.md-->
 <!--@include: ./extras.md-->
+<!--@include: ./assistant.md-->
 <!--@include: ./settings.md-->
 <!--@include: ./shortcuts.md-->
 <!--@include: ./api.md-->

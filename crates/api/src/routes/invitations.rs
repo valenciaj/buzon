@@ -181,5 +181,5 @@ pub async fn accept(
     let udb = st.user_db(user.id).await?;
     st.db.audit(Some(user.id), "invitation.accepted", None).await?;
     let cookie = session::start(&st, &user, &headers).await?;
-    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?))))
+    Ok((cookie, Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some()))))
 }

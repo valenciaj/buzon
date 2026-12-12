@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError, type Bucket, type SenderSummary } from '../../lib/api'
+import { api, ApiError, type Bucket, type SenderSuggestion, type SenderSummary } from '../../lib/api'
+import { useAssistantOn } from '../../lib/session'
 import { initials, shortDate } from '../../lib/mail'
 import { useToast } from '../Toaster'
 import { Alert, Pager } from '../ui'
@@ -49,6 +50,17 @@ export function Screener({ account, selected, onOpen, onMenu, onBlocked }: {
   })
   const list = q.data?.senders ?? []
   const total = q.data?.total ?? 0
+  // Sugerencias del asistente para la página que se ve. Si tarda o falla, no se ven y ya.
+  const assistant = useAssistantOn()
+  const emails = list.map((s) => s.email)
+  const hints = useQuery({
+    queryKey: ['sender-suggestions', emails],
+    queryFn: () => api.suggestSenders(emails),
+    enabled: assistant && emails.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const hintFor = (email: string) => hints.data?.find((h) => h.email === email.toLowerCase())
   // Al decidir sobre el último de una página, se vuelve a la anterior.
   const emptyPage = q.isSuccess && !q.isPlaceholderData && list.length === 0 && page > 0
   useEffect(() => {
@@ -80,22 +92,27 @@ export function Screener({ account, selected, onOpen, onMenu, onBlocked }: {
             {t('flow.screenerEmptyBody')}
           </div>
         )}
-        {list.map((s) => <SenderRow key={s.email} sender={s} selected={selected === s.last_thread} onOpen={onOpen} />)}
+        {list.map((s) => <SenderRow key={s.email} sender={s} hint={hintFor(s.email)} selected={selected === s.last_thread} onOpen={onOpen} />)}
         <Pager className="px-[var(--pad)] pt-3" page={page} size={PAGE} total={total} onChange={setPage} />
       </div>
     </>
   )
 }
 
-function SenderRow({ sender: s, selected, onOpen }: { sender: SenderSummary; selected: boolean; onOpen: (t: string) => void }) {
+function SenderRow({ sender: s, hint, selected, onOpen }: {
+  sender: SenderSummary
+  hint?: SenderSuggestion
+  selected: boolean
+  onOpen: (t: string) => void
+}) {
   const { t, i18n } = useTranslation()
   const screen = useScreen()
   const [bucket, setBucket] = useState<Bucket>(s.bucket)
   const [busy, setBusy] = useState(false)
   const name = s.name || s.email
-  const decide = async (approve: boolean) => {
+  const decide = async (approve: boolean, to: Bucket = bucket) => {
     setBusy(true)
-    await screen(s, approve, bucket)
+    await screen(s, approve, to)
     setBusy(false)
   }
   return (
@@ -110,6 +127,7 @@ function SenderRow({ sender: s, selected, onOpen }: { sender: SenderSummary; sel
         </span>
         <span className="text-sm text-muted tabular-nums">{shortDate(s.last_date, i18n.language)}</span>
       </button>
+      {hint && <Hint hint={hint} busy={busy} onApply={() => { setBucket(hint.bucket); decide(hint.status === 'approved', hint.bucket) }} />}
       <div className="flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
         <div className="flex rounded-lg border border-line p-0.5" role="radiogroup" aria-label={t('flow.goesTo')}>
           {BUCKETS.map((b) => (
@@ -129,6 +147,27 @@ function SenderRow({ sender: s, selected, onOpen }: { sender: SenderSummary; sel
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Lo que el asistente haría con este remitente, para aplicarlo con un toque. */
+function Hint({ hint, busy, onApply }: { hint: SenderSuggestion; busy: boolean; onApply: () => void }) {
+  const { t } = useTranslation()
+  const approve = hint.status === 'approved'
+  const what = approve
+    ? t('assistant.approveTo', { bucket: t(`flow.buckets.${hint.bucket}`) })
+    : t('assistant.block')
+  return (
+    <div className="ml-[3.25rem] flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface))] px-2.5 py-1.5 text-sm">
+      <Icon name="sparkle" className="shrink-0 text-accent" />
+      <span className="min-w-0 flex-1">
+        {t('assistant.suggests')} <b className={approve ? 'text-good' : 'text-crit'}>{what}</b>{' '}
+        <span className="whitespace-nowrap text-muted tabular-nums">({Math.round(hint.status_p * 100)}{'\u00a0'}%)</span>
+      </span>
+      <button className="btn btn-ghost min-h-8 px-2.5 py-0.5 text-sm font-semibold text-accent" disabled={busy} onClick={onApply}>
+        {t('assistant.apply')}
+      </button>
     </div>
   )
 }

@@ -834,5 +834,33 @@
     "page": "{{page}} / {{pages}}",
     "prev": "Previous page",
     "next": "Next page"
+  },
+  "assistant": {
+    "title": "Assistant (Jev)",
+    "intro": "Jev, by TypeSafe AI, suggests who to approve in the Screener, proposes sender rules from what you've already decided and labels for new mail. Your own rules and filters always win.",
+    "mode": "Mode",
+    "modes": {
+      "off": "Off",
+      "suggest": "Suggestions only",
+      "auto": "Label for me"
+    },
+    "modeHint": {
+      "off": "Nothing is sent to Jev.",
+      "suggest": "It suggests; you decide with one tap.",
+      "auto": "It also adds the label on its own when it's very sure. You still decide who gets in."
+    },
+    "privacy": "Only the sender and the subject are sent, never the content of the email. If Jev doesn't answer, everything works as usual, without suggestions.",
+    "suggests": "Suggestion:",
+    "approveTo": "approve, to {{bucket}}",
+    "block": "block",
+    "apply": "Apply",
+    "proposals": "Suggested rules",
+    "proposalsIntro": "Based on what you've already decided. Create the ones you want; dismissed ones won't come back.",
+    "because_one": "From {{count}} sender: {{examples}}",
+    "because_other": "From {{count}} senders, like {{examples}}",
+    "createRule": "Create rule",
+    "dismiss": "Dismiss",
+    "labelHint": "Suggested label:",
+    "addLabel": "Add it"
   }
 }

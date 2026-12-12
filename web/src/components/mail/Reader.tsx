@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, type Addr, type Bucket, type FlowChange, type Mailbox, type Message, type Thread } from '../../lib/api'
+import { api, type Addr, type Bucket, type FlowChange, type Mailbox, type Message, type Label, type Thread } from '../../lib/api'
 import { emailDocument, fileSize, imagePlan, initials, linkify, longDate, shortDate, type MailAction } from '../../lib/mail'
 import {
   addrText, emptyCompose, forwardHtml, pickIdentity, prefixSubject, quoteHtml, replyRecipients, signatureHtml,
@@ -148,6 +148,8 @@ function ReaderView({ id, font, onBack, actions, mailboxes, onMove, onLabel, onF
           </div>
         )}
       </div>
+      {th.suggested_label && <LabelHint thread={th} label={labels.data?.find((l) => l.id === th.suggested_label!.label)}
+        onAccept={(l) => onLabel([l], [])} />}
       {focus && th.sender && <SenderBanner thread={th} />}
       {(snoozed || bubbled) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
@@ -222,6 +224,29 @@ function useReply(m: Message, th: Thread) {
 const BUCKETS: Bucket[] = ['principal', 'news', 'receipts']
 
 /** Quién escribe y qué se ha decidido: aprobar o rechazar, o cambiarlo de bandeja. */
+/** Etiqueta que propone el asistente: ponerla o descartarla. */
+function LabelHint({ thread, label, onAccept }: { thread: Thread; label?: Label; onAccept: (id: string) => void }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  if (!label) return null
+  const dismiss = async () => {
+    qc.setQueryData<Thread>(['thread', thread.id], (old) => old && { ...old, suggested_label: null })
+    await api.dismissLabelSuggestion(thread.id).catch(() => undefined)
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
+      <Icon name="sparkle" className="shrink-0 text-accent" />
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        {t('assistant.labelHint')} <LabelChip label={label} />
+      </span>
+      <span className="flex gap-1.5">
+        <button className="btn btn-primary min-h-8 px-3 py-1 text-sm" onClick={() => onAccept(label.id)}>{t('assistant.addLabel')}</button>
+        <button className="btn btn-ghost min-h-8 px-2.5 py-1 text-sm" onClick={dismiss}>{t('assistant.dismiss')}</button>
+      </span>
+    </div>
+  )
+}
+
 function SenderBanner({ thread }: { thread: Thread }) {
   const { t } = useTranslation()
   const screen = useScreen()

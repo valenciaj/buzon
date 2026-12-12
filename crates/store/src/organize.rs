@@ -551,6 +551,13 @@ impl UserDb {
                 .execute(&mut *tx)
                 .await?;
             }
+            // Ya etiquetado a mano (o por un filtro): la sugerencia del asistente sobra.
+            if !add.is_empty() {
+                sqlx::query("DELETE FROM label_suggestions WHERE thread_id = ?")
+                    .bind(b(*t))
+                    .execute(&mut *tx)
+                    .await?;
+            }
             for l in remove {
                 sqlx::query("DELETE FROM thread_labels WHERE thread_id = ? AND label_id = ?")
                     .bind(b(*t))

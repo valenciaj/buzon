@@ -58,6 +58,7 @@ Todo está en `/etc/buzon/config.toml`, con comentarios. Lo más importante:
 | `allow_private_webhooks` | permite webhooks a la red local y sin HTTPS |
 | `metrics_token` | activa las métricas para Grafana en `/metrics` (ver más abajo) |
 | `[oauth.google]`, `[oauth.microsoft]` | conectar Gmail y Outlook sin contraseña |
+| `[jev]` | asistente opcional con Jev, de TypeSafe AI (ver más abajo) |
 
 Después de cambiar algo: `sudo systemctl restart buzon`.
 
@@ -99,6 +100,24 @@ Mientras la app esté en modo *prueba*, solo pueden conectarse los usuarios de p
    ```
 
 En cuentas de empresa, el administrador de Microsoft 365 debe tener activado SMTP autenticado para los buzones.
+
+## Asistente (Jev)
+
+El asistente es opcional y está apagado. Para ofrecerlo a los usuarios, crea una clave en la consola de [TypeSafe AI](https://typesafe.ai), guárdala en un fichero y añade a la configuración:
+
+```toml
+[jev]
+api_key_file = "/etc/buzon/jev.key"   # o: api_key = "…"
+# model = "jev-latest"
+# timeout_ms = 5000
+```
+
+```sh
+sudo install -m 600 -o buzon /dev/stdin /etc/buzon/jev.key   # pega la clave y pulsa Ctrl+D
+sudo systemctl restart buzon
+```
+
+Después, cada usuario lo activa en **Ajustes › Apariencia**. Buzón llama a `https://api.typesafe.ai/v1/systemone` y solo envía remitente y asunto. Si TypeSafe falla o tarda más de `timeout_ms`, no pasa nada: el registro dice `asistente: …` y los usuarios se quedan sin sugerencias.
 
 ## Copias de seguridad
 

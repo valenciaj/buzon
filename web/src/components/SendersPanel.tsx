@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  api, ApiError, type Bucket, type KnownSender, type SenderRule, type SenderRuleInput, type SenderRuleKind,
+  api, ApiError, type Bucket, type KnownSender, type RuleProposal, type SenderRule, type SenderRuleInput, type SenderRuleKind,
 } from '../lib/api'
+import { useAssistantOn } from '../lib/session'
+import { Icon } from './mail/Icons'
 import { Alert, Pager, Segmented } from './ui'
 import { useConfirm } from './Confirm'
 import { useToast } from './Toaster'
@@ -22,8 +24,10 @@ function useRefresh() {
 
 /** Ajustes › Remitentes: reglas del filtro y lista de aprobados y rechazados. */
 export function SendersPanel() {
+  const assistant = useAssistantOn()
   return (
     <div className="flex flex-col gap-10">
+      {assistant && <Proposals />}
       <Rules />
       <Known />
     </div>
@@ -50,6 +54,67 @@ function Rules() {
         </ul>
       )}
     </section>
+  )
+}
+
+/** Reglas que propone el asistente a partir de lo que ya has decidido. */
+function Proposals() {
+  const { t } = useTranslation()
+  const q = useQuery({ queryKey: ['rule-proposals'], queryFn: api.ruleProposals, retry: false })
+  const list = q.data ?? []
+  if (!q.isSuccess || list.length === 0) return null
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="proposals-title">
+      <h2 id="proposals-title" className="flex items-center gap-2 text-xl font-bold">
+        <Icon name="sparkle" className="text-accent" /> {t('assistant.proposals')}
+      </h2>
+      <p className="text-muted">{t('assistant.proposalsIntro')}</p>
+      <ul className="card divide-y divide-line">
+        {list.map((p) => <li key={`${p.kind}:${p.pattern}`}><ProposalRow p={p} /></li>)}
+      </ul>
+    </section>
+  )
+}
+
+function ProposalRow({ p }: { p: RuleProposal }) {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const refresh = useRefresh()
+  const done = () => qc.invalidateQueries({ queryKey: ['rule-proposals'] })
+  const accept = useMutation({
+    mutationFn: () => api.createSenderRule({ kind: p.kind, pattern: p.pattern, status: p.status, bucket: p.bucket }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['sender-rules'] })
+      if (r.applied > 0) refresh()
+      toast({ text: t('senderRules.created', { count: r.applied }), ms: 5000 })
+      done()
+    },
+    onError: (e) => toast({ text: e instanceof ApiError ? e.message : t('common.error') }),
+  })
+  const dismiss = useMutation({ mutationFn: () => api.dismissRuleProposal(p.kind, p.pattern), onSuccess: done })
+  const blocked = p.status === 'blocked'
+  const action = blocked
+    ? t('senderRules.blockShort')
+    : `${t('senderRules.approveShort')} · ${p.bucket ? t(`flow.buckets.${p.bucket}`) : t('senderRules.auto')}`
+  const busy = accept.isPending || dismiss.isPending
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1 basis-60">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="rounded bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted">{t(`senderRules.kinds.${p.kind}`)}</span>
+          <code className="font-mono text-sm [overflow-wrap:anywhere]">{p.pattern}</code>
+        </p>
+        <p className={`mt-1 text-sm ${blocked ? 'text-crit' : 'text-good'}`}>→ {action}</p>
+        <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
+          {t('assistant.because', { count: p.count, examples: p.examples.join(', ') })}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-1.5">
+        <button className="btn btn-primary min-h-9 px-3 py-1" disabled={busy} onClick={() => accept.mutate()}>{t('assistant.createRule')}</button>
+        <button className="btn btn-ghost min-h-9 px-3 py-1" disabled={busy} onClick={() => dismiss.mutate()}>{t('assistant.dismiss')}</button>
+      </div>
+    </div>
   )
 }
 

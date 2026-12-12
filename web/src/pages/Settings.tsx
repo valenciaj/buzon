@@ -15,6 +15,7 @@ import { LabelsAndRules } from '../components/LabelsAndRules'
 import { SendersPanel } from '../components/SendersPanel'
 import { ApiPanel } from '../components/ApiPanel'
 import { MailPrefs } from '../components/MailPrefs'
+import { AssistantPrefs } from '../components/AssistantPrefs'
 import { ImagePrefs } from '../components/ImagePrefs'
 import { manualUrl } from '../lib/manual'
 import { Icon } from '../components/mail/Icons'
@@ -155,6 +156,7 @@ function LookTab({ me }: { me: Me }) {
         options={(['es', 'en'] as const).map((l) => ({ value: l, label: t(`languages.${l}`) }))} />
       <LookPicker value={me.preferences} onChange={save} />
       <MailPrefs value={me.preferences} onChange={save} />
+      {me.assistant_available && <AssistantPrefs value={me.preferences} onChange={save} />}
       <ImagePrefs />
     </section>
   )

@@ -30,6 +30,15 @@ allow_private_webhooks = false
 # Genera uno con: openssl rand -hex 32
 # metrics_token = ""
 
+# Asistente opcional con Jev, el modelo de decisiones de TypeSafe AI (https://typesafe.ai).
+# Sugiere a quién aprobar en «Por aprobar», propone reglas de remitentes y etiquetas para
+# el correo nuevo. Sin clave está apagado; con ella, cada usuario lo activa en Ajustes.
+# Solo se envía el remitente y el asunto, nunca el cuerpo. Clave en console.typesafe.ai.
+# [jev]
+# api_key_file = "/etc/buzon/jev.key"   # o: api_key = "…"
+# model = "jev-latest"
+# timeout_ms = 5000
+
 # Conectar Gmail y Outlook sin contraseña (OAuth2). Opcional: sin estas secciones,
 # esas cuentas se añaden con una contraseña de aplicación. La dirección de vuelta que hay
 # que registrar en el proveedor es <public_url>/api/v1/oauth/callback.

@@ -120,7 +120,7 @@ pub async fn run(
     st.db.audit(Some(user.id), "setup.completed", None).await?;
 
     let cookie = session::start(&st, &user, &headers).await?;
-    let me = Me::new(&user, prefs::load(&udb).await?);
+    let me = Me::new(&user, prefs::load(&udb).await?, st.jev.is_some());
     Ok((cookie, Json(me)))
 }
 

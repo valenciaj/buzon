@@ -16,7 +16,7 @@ use crate::{prefs, validate, AppState};
     responses((status = 200, body = Me), (status = 401, body = ErrorBody)))]
 pub async fn get(State(st): State<Arc<AppState>>, cu: CurrentUser) -> ApiResult<Json<Me>> {
     let udb = st.user_db(cu.user.id).await?;
-    Ok(Json(Me::new(&cu.user, prefs::load(&udb).await?)))
+    Ok(Json(Me::new(&cu.user, prefs::load(&udb).await?, st.jev.is_some())))
 }
 
 /// Cambia preferencias de interfaz (tema, modo, vista, fuente, tamaño, densidad e idioma).
@@ -35,7 +35,7 @@ pub async fn update_preferences(
     }
     let udb = st.user_db(user.id).await?;
     prefs::save(&udb, &req).await?;
-    Ok(Json(Me::new(&user, prefs::load(&udb).await?)))
+    Ok(Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some())))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -94,7 +94,7 @@ pub async fn totp_enable(
     let mut user = cu.user;
     user.totp_enabled = true;
     let udb = st.user_db(user.id).await?;
-    Ok(Json(Me::new(&user, prefs::load(&udb).await?)))
+    Ok(Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some())))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -122,5 +122,5 @@ pub async fn totp_disable(
     user.totp_enabled = false;
     user.totp_secret = None;
     let udb = st.user_db(user.id).await?;
-    Ok(Json(Me::new(&user, prefs::load(&udb).await?)))
+    Ok(Json(Me::new(&user, prefs::load(&udb).await?, st.jev.is_some())))
 }

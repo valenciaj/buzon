@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod assistant;
 pub mod auth;
 pub mod compose;
 pub mod extras;
