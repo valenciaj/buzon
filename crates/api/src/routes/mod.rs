@@ -9,6 +9,7 @@ pub mod mail;
 pub mod me;
 pub mod oauth;
 pub mod organize;
+pub mod passkeys;
 pub mod setup;
 pub mod tokens;
 pub mod webhooks;

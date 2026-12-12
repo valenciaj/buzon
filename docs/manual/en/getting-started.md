@@ -30,6 +30,12 @@ You can add as many accounts as you like and see them **together** (unified view
 
 So nobody can get in with just your password, turn on two-step verification in **Settings › Security**. Scan the QR code with an authenticator app (Aegis, Google Authenticator, 1Password…) and type the 6-digit code. From then on Buzón will ask for it when you sign in.
 
+## Passkeys
+
+With a passkey you sign in with your device's fingerprint, face or PIN, without typing your password or code. Create one in **Settings › Security › Add a passkey**; it's stored in your browser, phone or password manager. Then, on the sign-in screen, tap **Sign in with a passkey**. You can have several (one per device) and remove them at any time.
+
+In any password field, the eye icon shows or hides what you've typed.
+
 ## Using it as an app
 
 On your phone, open Buzón in the browser and choose **Add to Home Screen**. It opens full screen, like any other app. On a computer, Chrome and Edge offer **Install** in the address bar.

@@ -17,7 +17,7 @@ Open **Settings** from the bottom of the sidebar.
 
 ## Security
 
-Turn [two-step verification](./getting-started#two-step-verification) on or off.
+Turn [two-step verification](./getting-started#two-step-verification) on or off and manage your [passkeys](./getting-started#passkeys).
 
 ## Email accounts
 

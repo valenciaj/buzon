@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { api, ApiError } from '../lib/api'
 import { useSetMe } from '../lib/session'
 import { Alert, Field, Narrow } from '../components/ui'
+import { getPasskey, isCancel, passkeysSupported } from '../lib/passkey'
 
 export default function Login() {
   const { t } = useTranslation()
@@ -29,6 +30,19 @@ export default function Login() {
     }
   }
 
+  async function withPasskey() {
+    setBusy(true)
+    setError(null)
+    try {
+      setMe(await api.passkeyLogin(await getPasskey(await api.passkeyLoginOptions())))
+      navigate('/', { replace: true })
+    } catch (e) {
+      if (!isCancel(e)) setError(e instanceof ApiError ? e.message : t('common.error'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Narrow>
       <form onSubmit={submit} className="card flex flex-col gap-5 p-5 sm:p-7">
@@ -44,6 +58,21 @@ export default function Login() {
             onChange={(e) => setForm({ ...form, totp: e.target.value })} />
         )}
         <button className="btn btn-primary" disabled={busy}>{t('login.submit')}</button>
+        {passkeysSupported() && !needTotp && (
+          <>
+            <div className="flex items-center gap-3 text-sm text-muted" aria-hidden="true">
+              <span className="h-px flex-1 bg-line" />{t('login.or')}<span className="h-px flex-1 bg-line" />
+            </div>
+            <button type="button" className="btn" disabled={busy} onClick={withPasskey}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="8" cy="9" r="4" /><path d="M2 20c0-3.3 2.7-6 6-6 1.4 0 2.7.5 3.7 1.3" />
+                <circle cx="17.5" cy="13.5" r="2.5" /><path d="M17.5 16v5M17.5 18.5h2" />
+              </svg>
+              {t('login.passkey')}
+            </button>
+          </>
+        )}
       </form>
     </Narrow>
   )

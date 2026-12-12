@@ -1,4 +1,5 @@
 // Cliente mínimo de la API. Usa la cookie de sesión del navegador.
+import type { CreationOptionsJSON, RequestOptionsJSON } from './passkey'
 
 export type Theme = 'system' | 'light' | 'dark'
 export type Mode = 'focus' | 'classic'
@@ -422,6 +423,31 @@ export interface Delivery {
   payload: string
 }
 
+export interface Passkey {
+  id: string
+  name: string
+  created_at: number
+  last_used_at: number | null
+}
+
+/** Lo que devuelve `navigator.credentials.create()`, en base64url. */
+export interface NewPasskey {
+  name: string
+  id: string
+  client_data_json: string
+  authenticator_data: string
+  public_key: string
+  public_key_algorithm: number
+}
+
+/** Lo que devuelve `navigator.credentials.get()`, en base64url. */
+export interface PasskeyAssertion {
+  id: string
+  client_data_json: string
+  authenticator_data: string
+  signature: string
+}
+
 function query(params: Record<string, string | undefined>): string {
   const q = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) if (v) q.set(k, v)
@@ -437,6 +463,12 @@ export const api = {
   me: () => call<Me>('GET', '/me'),
   updatePreferences: (body: Partial<Preferences> & { language?: Language }) =>
     call<Me>('PUT', '/me/preferences', body),
+  passkeys: () => call<Passkey[]>('GET', '/me/passkeys'),
+  passkeyOptions: () => call<CreationOptionsJSON>('POST', '/me/passkeys/options'),
+  addPasskey: (body: NewPasskey) => call<Passkey>('POST', '/me/passkeys', body),
+  deletePasskey: (id: string) => call<void>('DELETE', `/me/passkeys/${id}`),
+  passkeyLoginOptions: () => call<RequestOptionsJSON>('POST', '/auth/passkey/options'),
+  passkeyLogin: (body: PasskeyAssertion) => call<Me>('POST', '/auth/passkey/login', body),
   totpSetup: () => call<{ secret: string; otpauth_url: string }>('POST', '/me/totp/setup'),
   totpEnable: (code: string) => call<Me>('POST', '/me/totp/enable', { code }),
   totpDisable: (password: string) => call<Me>('POST', '/me/totp/disable', { password }),

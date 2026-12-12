@@ -28,10 +28,12 @@ pub mod routes;
 mod scheduler;
 pub mod session;
 mod validate;
+pub mod webauthn;
 
 use error::{ApiError, ApiResult};
 use routes::{
-    accounts, auth, compose, extras, flow, images, invitations, mail, me, oauth, organize, setup, tokens, webhooks,
+    accounts, auth, compose, extras, flow, images, invitations, mail, me, oauth, organize, passkeys, setup, tokens,
+    webhooks,
 };
 
 pub struct AppState {
@@ -56,6 +58,8 @@ pub struct AppState {
     pub oauth: HashMap<Provider, Arc<OAuthApp>>,
     /// Autorizaciones de OAuth2 en curso, por su `state`.
     pub(crate) oauth_pending: Mutex<HashMap<String, routes::oauth::Pending>>,
+    /// Retos de llaves de acceso (passkeys) sin usar, por su valor.
+    pub(crate) passkey_pending: Mutex<HashMap<String, routes::passkeys::Pending>>,
     /// Correo nuevo, para las notificaciones del navegador: (usuario, datos).
     pub notices: tokio::sync::broadcast::Sender<(Id, serde_json::Value)>,
     /// Subidas pendientes de borradores a la carpeta Borradores: la última versión pedida de cada uno.
@@ -96,6 +100,7 @@ impl AppState {
             notices: tokio::sync::broadcast::channel(256).0,
             oauth: HashMap::new(),
             oauth_pending: Mutex::new(HashMap::new()),
+            passkey_pending: Mutex::new(HashMap::new()),
             draft_copies: Mutex::new(HashMap::new()),
             draft_seq: std::sync::atomic::AtomicU64::new(0),
             metrics_token: None,
@@ -268,8 +273,9 @@ impl AppState {
     paths(
         health,
         setup::status, setup::run,
-        auth::login, auth::logout,
+        auth::login, auth::logout, passkeys::login_options, passkeys::login,
         me::get, me::update_preferences, me::totp_setup, me::totp_enable, me::totp_disable,
+        passkeys::list, passkeys::register_options, passkeys::register, passkeys::remove,
         accounts::list, accounts::create, accounts::update, accounts::remove, accounts::sync,
         oauth::providers, oauth::start, oauth::callback,
         mail::mailboxes, mail::threads, mail::thread, mail::update_thread, mail::attachment, mail::events,
@@ -292,7 +298,7 @@ impl AppState {
     tags(
         (name = "setup", description = "Asistente de primer arranque"),
         (name = "auth", description = "Inicio y cierre de sesión"),
-        (name = "me", description = "Usuario actual, preferencias y 2FA"),
+        (name = "me", description = "Usuario actual, preferencias, 2FA y llaves de acceso"),
         (name = "accounts", description = "Cuentas de correo del usuario, con contraseña o con OAuth2 (Gmail, Outlook)"),
         (name = "mail", description = "Carpetas, hilos, mensajes y avisos en vivo"),
         (name = "compose", description = "Redactar y enviar: identidades, firmas, borradores y adjuntos"),
@@ -420,11 +426,16 @@ pub fn api_router(state: Arc<AppState>) -> Router {
         .route("/setup", get(setup::status).post(setup::run))
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
+        .route("/auth/passkey/options", post(passkeys::login_options))
+        .route("/auth/passkey/login", post(passkeys::login))
         .route("/me", get(me::get))
         .route("/me/preferences", put(me::update_preferences))
         .route("/me/totp/setup", post(me::totp_setup))
         .route("/me/totp/enable", post(me::totp_enable))
         .route("/me/totp/disable", post(me::totp_disable))
+        .route("/me/passkeys", get(passkeys::list).post(passkeys::register))
+        .route("/me/passkeys/options", post(passkeys::register_options))
+        .route("/me/passkeys/{id}", delete(passkeys::remove))
         .route("/accounts", get(accounts::list).post(accounts::create))
         .route("/accounts/{id}", put(accounts::update).delete(accounts::remove))
         .route("/accounts/{id}/sync", post(accounts::sync))

@@ -415,6 +415,165 @@ async fn totp_is_required_once_enabled() {
     assert_eq!(with.status, StatusCode::OK);
 }
 
+/// Un autenticador falso con una clave P-256, como haría el navegador con una llave de acceso.
+struct FakeAuthenticator {
+    rng: ring::rand::SystemRandom,
+    key: ring::signature::EcdsaKeyPair,
+    cred_id: Vec<u8>,
+    count: u32,
+}
+
+impl FakeAuthenticator {
+    fn new() -> Self {
+        use ring::signature::{EcdsaKeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+        let rng = ring::rand::SystemRandom::new();
+        let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).unwrap();
+        let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng).unwrap();
+        FakeAuthenticator {
+            rng,
+            key,
+            cred_id: vec![1, 2, 3, 4, 5, 6, 7, 8],
+            count: 0,
+        }
+    }
+
+    fn spki(&self) -> Vec<u8> {
+        use ring::signature::KeyPair;
+        let mut spki = vec![
+            0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48,
+            0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+        ];
+        spki.extend_from_slice(self.key.public_key().as_ref());
+        spki
+    }
+
+    fn auth_data(&self, flags: u8, with_cred: bool) -> Vec<u8> {
+        use sha2::Digest;
+        let mut a = sha2::Sha256::digest(b"correo.test").to_vec();
+        a.push(flags | if with_cred { 0x40 } else { 0 });
+        a.extend_from_slice(&self.count.to_be_bytes());
+        if with_cred {
+            a.extend_from_slice(&[0; 16]);
+            a.extend_from_slice(&(self.cred_id.len() as u16).to_be_bytes());
+            a.extend_from_slice(&self.cred_id);
+        }
+        a
+    }
+
+    fn client_data(kind: &str, challenge: &str) -> Vec<u8> {
+        json!({"type": kind, "challenge": challenge, "origin": "https://correo.test"})
+            .to_string()
+            .into_bytes()
+    }
+
+    fn create(&self, challenge: &str) -> Value {
+        json!({
+            "name": "Portátil",
+            "id": b64(&self.cred_id),
+            "client_data_json": b64(&Self::client_data("webauthn.create", challenge)),
+            "authenticator_data": b64(&self.auth_data(0x05, true)),
+            "public_key": b64(&self.spki()),
+            "public_key_algorithm": -7,
+        })
+    }
+
+    fn get(&mut self, challenge: &str) -> Value {
+        use sha2::Digest;
+        self.count += 1;
+        let cd = Self::client_data("webauthn.get", challenge);
+        let ad = self.auth_data(0x05, false);
+        let mut msg = ad.clone();
+        msg.extend_from_slice(&sha2::Sha256::digest(&cd));
+        let sig = self.key.sign(&self.rng, &msg).unwrap();
+        json!({
+            "id": b64(&self.cred_id),
+            "client_data_json": b64(&cd),
+            "authenticator_data": b64(&ad),
+            "signature": b64(sig.as_ref()),
+        })
+    }
+}
+
+fn b64(b: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+#[tokio::test]
+async fn passkeys_log_in_without_password_or_totp() {
+    let t = app().await;
+    let cookie = t.setup().await;
+    let mut auth = FakeAuthenticator::new();
+
+    let opts = t.call("POST", "/api/v1/me/passkeys/options", Some(&cookie), None).await;
+    assert_eq!(opts.status, StatusCode::OK, "{}", opts.body);
+    assert_eq!(opts.body["rp"]["id"], "correo.test");
+    let challenge = opts.body["challenge"].as_str().unwrap().to_string();
+
+    let created = t
+        .call(
+            "POST",
+            "/api/v1/me/passkeys",
+            Some(&cookie),
+            Some(auth.create(&challenge)),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::OK, "{}", created.body);
+    assert_eq!(created.body["name"], "Portátil");
+    // El reto solo vale una vez.
+    let again = t
+        .call(
+            "POST",
+            "/api/v1/me/passkeys",
+            Some(&cookie),
+            Some(auth.create(&challenge)),
+        )
+        .await;
+    assert_eq!(again.status, StatusCode::BAD_REQUEST);
+
+    let list = t.call("GET", "/api/v1/me/passkeys", Some(&cookie), None).await;
+    assert_eq!(list.body.as_array().unwrap().len(), 1);
+    let opts = t.call("POST", "/api/v1/me/passkeys/options", Some(&cookie), None).await;
+    assert_eq!(opts.body["excludeCredentials"].as_array().unwrap().len(), 1);
+
+    let login = t.call("POST", "/api/v1/auth/passkey/options", None, None).await;
+    assert_eq!(login.body["rpId"], "correo.test");
+    let challenge = login.body["challenge"].as_str().unwrap().to_string();
+    let assertion = auth.get(&challenge);
+    let ok = t
+        .call("POST", "/api/v1/auth/passkey/login", None, Some(assertion.clone()))
+        .await;
+    assert_eq!(ok.status, StatusCode::OK, "{}", ok.body);
+    assert_eq!(ok.body["username"], "javier");
+    assert!(ok.cookie.is_some());
+
+    // Repetir la misma firma no vale.
+    let replay = t
+        .call("POST", "/api/v1/auth/passkey/login", None, Some(assertion))
+        .await;
+    assert_eq!(replay.status, StatusCode::UNAUTHORIZED);
+
+    // Una firma de otra clave tampoco.
+    let login = t.call("POST", "/api/v1/auth/passkey/options", None, None).await;
+    let mut other = FakeAuthenticator::new();
+    other.count = 10;
+    let forged = other.get(login.body["challenge"].as_str().unwrap());
+    let bad = t.call("POST", "/api/v1/auth/passkey/login", None, Some(forged)).await;
+    assert_eq!(bad.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(bad.body["error"], "invalid_passkey");
+
+    // Borrada la llave, ya no sirve.
+    let id = list.body[0]["id"].as_str().unwrap();
+    let del = t
+        .call("DELETE", &format!("/api/v1/me/passkeys/{id}"), Some(&cookie), None)
+        .await;
+    assert_eq!(del.status, StatusCode::NO_CONTENT);
+    let login = t.call("POST", "/api/v1/auth/passkey/options", None, None).await;
+    let gone = auth.get(login.body["challenge"].as_str().unwrap());
+    let r = t.call("POST", "/api/v1/auth/passkey/login", None, Some(gone)).await;
+    assert_eq!(r.body["error"], "unknown_passkey");
+}
+
 #[tokio::test]
 async fn preferences_are_validated() {
     let t = app().await;
