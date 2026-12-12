@@ -192,7 +192,9 @@
       "labels": "Labels and filters",
       "api": "API"
     },
-    "back": "Back to mail"
+    "back": "Back to mail",
+    "tabsPrev": "Previous tabs",
+    "tabsNext": "More tabs"
   },
   "totp": {
     "title": "Two-step verification",
