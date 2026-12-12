@@ -10,6 +10,7 @@ Open **Settings** from the bottom of the sidebar.
 - **Font:** by default, Atkinson Hyperlegible Next, designed to be easy to read (it tells l, I and 1, or O and 0, apart). There's also Inter, Source Sans 3, IBM Plex Sans, Lexend and the system font.
 - **Text size:** from 87.5% to 150%. Everything grows without breaking.
 - **Density:** comfortable or compact. Compact reduces spacing, never the text size.
+- **Background texture:** none (default), hexagons, circles, waves, triangles or crosses. A soft pattern behind your mail that never covers the text.
 - **Sending and notifications:** time to undo a send, and browser notifications.
 - **Remote images:** senders, domains and servers whose images load automatically (see [Reading mail](./reading)). Click **Remove** to block them again.
 

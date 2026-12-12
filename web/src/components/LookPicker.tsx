@@ -2,9 +2,10 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Preferences } from '../lib/api'
 import { FONTS, FONT_SIZES } from '../lib/look'
+import { TEXTURES, textureUrl } from '../lib/textures'
 import { Segmented } from './ui'
 
-/** Tema, modo, vista, fuente, tamaño y densidad. Se usa en el asistente y en Ajustes. */
+/** Tema, modo, vista, fuente, tamaño, densidad y textura. Se usa en el asistente y en Ajustes. */
 export function LookPicker({ value, onChange, showView = true }: {
   value: Preferences
   onChange: (p: Partial<Preferences>) => void
@@ -70,6 +71,23 @@ export function LookPicker({ value, onChange, showView = true }: {
       <Segmented label={t('look.density')} value={value.density} onChange={(density) => onChange({ density })}
         hint={t('look.densityHint')}
         options={(['comfortable', 'compact'] as const).map((v) => ({ value: v, label: t(`look.densities.${v}`) }))} />
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="label mb-1.5">{t('look.texture')}</legend>
+        {/* Cada opción enseña una muestra del patrón, con el color del tema actual. */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {TEXTURES.map((v) => (
+            <button key={v} type="button" aria-pressed={value.texture === v} onClick={() => onChange({ texture: v })}
+              className={`flex flex-col overflow-hidden rounded-lg border text-left ${value.texture === v
+                ? 'border-accent ring-1 ring-accent'
+                : 'border-line hover:border-muted'}`}>
+              <span aria-hidden="true" className="texture-swatch h-14 w-full border-b border-line bg-bg"
+                style={{ '--sw-light': textureUrl(v, '#18202c', 0.22), '--sw-dark': textureUrl(v, '#e6e9ef', 0.2) } as CSSProperties} />
+              <span className={`bg-[var(--surface)] px-3 py-2 ${value.texture === v ? 'font-semibold' : ''}`}>{t(`look.textures.${v}`)}</span>
+            </button>
+          ))}
+        </div>
+        <p className="hint">{t('look.textureHint')}</p>
+      </fieldset>
     </div>
   )
 }

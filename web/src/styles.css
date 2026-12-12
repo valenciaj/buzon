@@ -14,9 +14,8 @@
   --warn: #8f5b00;
   --crit: #b42318;
   --font: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  /* Textura de fondo: grano fino casi imperceptible (SVG, sin imágenes). */
-  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --glow: color-mix(in srgb, var(--accent) 14%, transparent);
+  /* Textura de fondo: patrón elegido en Apariencia (ver lib/textures.ts); ninguno por defecto. */
+  --texture: var(--texture-on-light, none);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,14 +23,14 @@
     --bg: #0f1217; --surface: #161a21; --surface-2: #1d222b; --line: #2a313c;
     --fg: #e6e9ef; --muted: #9ba5b6; --accent: #8fa6ff; --on-accent: #0f1217;
     --good: #5cc98f; --warn: #e3b048; --crit: #f08a80; color-scheme: dark;
-    --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --texture: var(--texture-on-dark, none);
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1217; --surface: #161a21; --surface-2: #1d222b; --line: #2a313c;
   --fg: #e6e9ef; --muted: #9ba5b6; --accent: #8fa6ff; --on-accent: #0f1217;
   --good: #5cc98f; --warn: #e3b048; --crit: #f08a80; color-scheme: dark;
-  --texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --texture: var(--texture-on-dark, none);
 }
 
 @theme inline {
@@ -52,8 +51,8 @@
 html, body, #root { height: 100%; }
 body {
   background-color: var(--bg);
-  /* Grano suave + un halo muy tenue del color de acento arriba. Fijo al hacer scroll. */
-  background-image: var(--texture), radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 70%);
+  /* Patrón de fondo, fijo al hacer scroll. */
+  background-image: var(--texture);
   background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font);
@@ -123,5 +122,11 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 
-/* La textura también en los paneles (barra lateral, lista, tarjetas), encima de su color. */
-.bg-surface { background-image: var(--texture); }
+/* El patrón también en los paneles (barra lateral, lista, tarjetas), alineado con el del fondo. */
+.bg-surface { background-image: var(--texture); background-attachment: fixed; }
+/* Muestras del selector de texturas, más marcadas para que se distingan. */
+.texture-swatch { background-image: var(--sw-light); }
+:root[data-theme="dark"] .texture-swatch { background-image: var(--sw-dark); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .texture-swatch { background-image: var(--sw-dark); }
+}

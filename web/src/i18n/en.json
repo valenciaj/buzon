@@ -93,6 +93,16 @@
       "compact": "Compact"
     },
     "densityHint": "Compact trims spacing, never the text size.",
+    "texture": "Background texture",
+    "textures": {
+      "none": "None",
+      "hexagons": "Hexagons",
+      "circles": "Circles",
+      "waves": "Waves",
+      "triangles": "Triangles",
+      "crosses": "Crosses"
+    },
+    "textureHint": "A soft pattern behind your mail. It never covers the text.",
     "preview": "There are eight of us on Saturday. Can you bring the wine? Il1 O0 rn m"
   },
   "account": {

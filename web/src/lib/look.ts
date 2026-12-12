@@ -9,6 +9,7 @@ import '@fontsource/ibm-plex-sans/600.css'
 import '@fontsource/lexend/400.css'
 import '@fontsource/lexend/600.css'
 import type { Font, Preferences } from './api'
+import { applyTexture } from './textures'
 
 // Todas las fuentes van empaquetadas con la app: no dependen de servicios externos.
 export const FONTS: Record<Font, { label: string; stack: string }> = {
@@ -29,14 +30,16 @@ export const DEFAULT_PREFERENCES: Preferences = {
   font: 'atkinson',
   font_size: 100,
   density: 'comfortable',
+  texture: 'none',
   undo_send: 10,
 }
 
-/** Aplica tema, fuente, tamaño y densidad al documento. */
+/** Aplica tema, fuente, tamaño, densidad y textura al documento. */
 export function applyLook(p: Preferences, root: HTMLElement = document.documentElement) {
   if (p.theme === 'system') delete root.dataset.theme
   else root.dataset.theme = p.theme
   root.dataset.density = p.density
   root.style.setProperty('--font', FONTS[p.font]?.stack ?? FONTS.atkinson.stack)
   root.style.fontSize = `${p.font_size}%`
+  applyTexture(p.texture ?? 'none', root)
 }

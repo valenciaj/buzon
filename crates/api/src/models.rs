@@ -53,6 +53,19 @@ pub enum Density {
     Compact,
 }
 
+/// Patrón geométrico de fondo. `none` (sin textura) es el valor por defecto.
+#[derive(Serialize, Deserialize, ToSchema, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Texture {
+    #[default]
+    None,
+    Hexagons,
+    Circles,
+    Waves,
+    Triangles,
+    Crosses,
+}
+
 /// Preferencias de interfaz de un usuario. Se guardan en su propia base de datos.
 #[derive(Serialize, Deserialize, ToSchema, Clone, Debug, PartialEq)]
 pub struct Preferences {
@@ -63,6 +76,7 @@ pub struct Preferences {
     /// Tamaño del texto en %, de 87.5 a 150 en pasos de 12.5.
     pub font_size: f64,
     pub density: Density,
+    pub texture: Texture,
     /// Segundos para «deshacer envío»: 0 (sin margen), 5, 10, 20 o 30.
     pub undo_send: u32,
 }
@@ -76,6 +90,7 @@ impl Default for Preferences {
             font: Font::default(),
             font_size: 100.0,
             density: Density::default(),
+            texture: Texture::default(),
             undo_send: 10,
         }
     }
@@ -90,6 +105,7 @@ pub struct PreferencesUpdate {
     pub font: Option<Font>,
     pub font_size: Option<f64>,
     pub density: Option<Density>,
+    pub texture: Option<Texture>,
     pub undo_send: Option<u32>,
     /// Idioma de la interfaz: `es` o `en`. Se guarda en el usuario.
     pub language: Option<String>,
